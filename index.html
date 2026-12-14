@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MusicLovers.AI — Explorador Visual por Nodos</title>
+  <meta name="description" content="Mockup interactivo de exploración musical mediante nodos conectados." />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/nodes.css" />
+  <link rel="stylesheet" href="css/toolbar.css" />
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR FIJA -->
+  <header class="top-bar">
+    <button class="icon-btn" id="menuToggle" title="Abrir menú de chats" aria-label="Menú">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.5" stroke-linecap="round">
+        <line x1="4" y1="8" x2="20" y2="8"></line>
+        <line x1="4" y1="16" x2="20" y2="16"></line>
+      </svg>
+    </button>
+
+    <div class="search-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="2.2">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+      </svg>
+      <input type="text" id="nodeSearchInput" placeholder="Buscar nodo, artista o duda..." />
+    </div>
+
+    <div class="status-pill" id="zoomModePill">
+      <span class="status-dot"></span>
+      <span id="zoomModeText">Vista detallada (100%)</span>
+    </div>
+  </header>
+
+  <!-- BARRA LATERAL -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 36 36" fill="none">
+          <rect width="36" height="36" rx="8" fill="#1d4ed8"/>
+          <path d="M13 24V12l11-2v12" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="10.5" cy="24" r="2.5" fill="#fff"/>
+          <circle cx="21.5" cy="22" r="2.5" fill="#fff"/>
+        </svg>
+        <span>MusicLovers.AI</span>
+      </div>
+      <button class="sidebar-close" id="closeSidebarBtn" title="Cerrar panel" aria-label="Cerrar panel">×</button>
+    </div>
+
+    <button class="sidebar-action" id="newChatBtn">
+      <span>💬</span> Nuevo chat (limpiar lienzo)
+    </button>
+
+    <div class="sidebar-section-title">Chats recientes</div>
+    <div class="chat-list" id="chatList">
+      <button class="chat-item" data-preset="song">
+        <span>Ejemplo: Amazing Grace</span>
+        <span>Demo</span>
+      </button>
+    </div>
+  </aside>
+
+
+  <!-- HERRAMIENTAS DE LA PIZARRA -->
+  <nav class="board-toolbar" id="boardToolbar" aria-label="Herramientas de la pizarra">
+    <button type="button" class="tool-btn" id="toolArrange" title="Ordenar todos los nodos">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6" rx="1.2"/><rect x="14" y="3" width="7" height="6" rx="1.2"/><rect x="8.5" y="15" width="7" height="6" rx="1.2"/><path d="M6.5 9v3h11V9M12 12v3"/></svg><span>Ordenar</span>
+    </button>
+    <div class="tool-sep"></div>
+    <button type="button" class="tool-btn" id="toolDelete" title="Borrar">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg><span>Borrar</span>
+    </button>
+    <div class="tool-sep"></div>
+    <button type="button" class="tool-btn" id="undoBtn" disabled title="Deshacer (Ctrl+Z)">
+      <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Deshacer</span>
+    </button>
+    <button type="button" class="tool-btn" id="redoBtn" disabled title="Rehacer (Ctrl+Y)">
+      <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span>Rehacer</span>
+    </button>
+  </nav>
+
+  <!-- LIENZO DE NODOS -->
+  <main class="canvas-viewport" id="canvasViewport">
+    <div class="canvas-world zoom-high" id="canvasWorld">
+      <svg class="connections-layer" id="connectionsLayer">
+        <defs>
+          <marker id="arrow-solid" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+            <path d="M 0 1 L 9 5 L 0 9 z" fill="#1f2937" />
+          </marker>
+          <marker id="arrow-hollow" markerWidth="10" markerHeight="10" refX="2" refY="5" orient="auto">
+            <path d="M 9 1 L 1 5 L 9 9 z" fill="#ffffff" stroke="#1f2937" stroke-width="1.5" />
+          </marker>
+        </defs>
+      </svg>
+      <div id="nodesContainer"></div>
+      <div class="edge-handle" id="edgeHandle" title="Arrastra hasta otro nodo para relacionarlos"><svg viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></div>
+    </div>
+  </main>
+
+  <div class="pan-hint" id="panHint">↔ ↕ Deslizar el lienzo para ver más árboles de conversación</div>
+
+  <!-- BARRA INFERIOR -->
+  <div class="bottom-dock" id="bottomDock" style="display: none;">
+    <div class="branch-indicator" id="branchIndicator">
+      <span>Rama activa: <strong id="activeBranchName">Ninguna</strong> (si preguntas por otro artista se creará un árbol nuevo al lado)</span>
+    </div>
+    <form class="prompt-form" id="dockForm">
+      <input type="text" class="prompt-input" id="dockInput" placeholder="Escribe una pregunta sobre la canción o selecciona un nodo..." autocomplete="off" />
+      <button type="submit" class="send-btn">Enviar</button>
+    </form>
+  </div>
+
+  <!-- MINIMAPA DE NAVEGACIÓN (RADAR) Y ZOOM -->
+  <aside class="minimap-panel" id="minimapPanel" style="display: none;">
+    <div class="minimap-header">
+      <span>Minimapa (radar)</span>
+      <div class="zoom-controls">
+        <span id="zoomLabel" style="margin-right: 4px;">100%</span>
+        <button class="zoom-btn" id="zoomOutBtn" title="Alejar zoom">−</button>
+        <button class="zoom-btn" id="zoomInBtn" title="Acercar zoom">+</button>
+      </div>
+    </div>
+    <div class="minimap-box" id="minimapBox" title="Haz clic para mover la cámara">
+      <div id="minimapNodes"></div>
+      <div class="minimap-viewport-rect" id="minimapRect"></div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+
+  <script src="js/data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/nodeBuilders.js"></script>
+  <script src="js/canvasLayout.js"></script>
+  <script src="js/canvasViewport.js"></script>
+  <script src="js/tools.js"></script>
+  <script src="js/interactions.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/webgazer.js"></script>
+  <script src="js/eyeTracking.js"></script>
+</body>
+</html>
+

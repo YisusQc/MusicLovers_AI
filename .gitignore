@@ -1,0 +1,13 @@
+# Dependencias locales descargadas mediante npm pack
+mediapipe/
+node_modules/
+package/
+*.tgz
+
+# Archivos del sistema operativo y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+

@@ -1,0 +1,162 @@
+:root {
+  --bg-canvas: #f3f4f6;
+  --bg-surface: #ffffff;
+  --bg-sidebar: #e5e7eb;
+  --ink-primary: #111827;
+  --ink-secondary: #374151;
+  --ink-muted: #6b7280;
+  --accent-blue: #1d4ed8;
+  --accent-blue-soft: #eff6ff;
+  --accent-green: #15803d;
+  --accent-green-soft: #f0fdf4;
+  --accent-amber: #b45309;
+  --accent-red: #dc2626;
+  --border-strong: #1f2937;
+  --border-subtle: #d1d5db;
+  --shadow-card: 0 4px 12px rgba(17, 24, 39, 0.08);
+  --transition-fast: 0.22s ease;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ==========================================================================
+   PANTALLA INICIAL
+   ========================================================================== */
+.welcome-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 20;
+  background: var(--bg-canvas);
+  transition: opacity var(--transition-fast);
+}
+
+.welcome-screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.welcome-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  max-width: 580px;
+  line-height: 1.3;
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+.quick-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 680px;
+  margin-top: 16px;
+}
+
+.starter-chip {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.starter-chip:hover {
+  background: var(--accent-blue);
+  color: #ffffff;
+  border-color: var(--accent-blue);
+}
+
+/* ==========================================================================
+   LIENZO INFINITO DE NODOS Y FLECHAS
+   ========================================================================== */
+.canvas-viewport {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
+.canvas-viewport:active {
+  cursor: grabbing;
+}
+
+.canvas-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.connections-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12000px;
+  height: 8000px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* =====================================================================
+   MEJORAS V2: composición cercana al wireframe de MusicLovers.AI
+   ===================================================================== */
+:root {
+  --bg-canvas: #f7f8fa;
+  --bg-sidebar: #d9dfe4;
+  --accent-blue: #315b75;
+  --accent-blue-soft: #edf3f6;
+  --border-strong: #28343d;
+  --border-subtle: #d7dde2;
+  --shadow-card: 0 3px 10px rgba(31, 41, 55, .07);
+}
+
+body { background: var(--bg-canvas); }
+/* .sidebar { */
+/*   width: 260px; */
+/*   transform: translateX(0); */
+/* } */
+.search-box { height: 40px; width: min(330px, 32vw); border-width: 1.5px; }
+.status-pill { height: 38px; }
+.btn-undo { height: 38px; border-width: 1.5px; }
+
+.node { border-width: 1.6px; border-radius: 17px; box-shadow: 0 3px 9px rgba(31,41,55,.06); }
+.node.selected { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(49,91,117,.14); }
+.node-prompt { border-radius: 12px; padding: 13px 17px; }
+
+.pan-hint { bottom: 82px; }
+.welcome-screen { left: 260px; }
+
+body.sidebar-collapsed .canvas-viewport { left: 0; }
+body.sidebar-collapsed .top-bar { left: 18px; }
+body.sidebar-collapsed .bottom-dock { left: 50%; width: min(680px, calc(100vw - 40px)); }
+body.sidebar-collapsed .welcome-screen { left: 0; }
+
+.node-context .node-header { margin-bottom: 10px; }
+.node-context .body-text { line-height: 1.55; }
+.toast { border: 1px solid rgba(255,255,255,.15); }
+

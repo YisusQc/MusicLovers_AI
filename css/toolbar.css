@@ -1,0 +1,481 @@
+/* ==========================================================================
+   CONTROLES FIJOS EN PERIFERIA (Cap. 1, 5 y 8)
+   ========================================================================== */
+.top-bar {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.top-bar > * {
+  pointer-events: auto;
+}
+
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: background var(--transition-fast);
+}
+
+.icon-btn:hover {
+  background: var(--accent-blue-soft);
+  border-color: var(--accent-blue);
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 0 14px;
+  height: 44px;
+  width: 320px;
+  box-shadow: var(--shadow-card);
+}
+
+.search-box input {
+  border: none;
+  outline: none;
+  width: 100%;
+  font-size: 14px;
+  color: var(--ink-primary);
+  background: transparent;
+}
+
+.status-pill {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-card);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-green);
+}
+
+.btn-undo {
+  margin-left: auto;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 0 14px;
+  height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: var(--shadow-card);
+}
+
+.btn-undo:hover:not(:disabled) {
+  background: var(--accent-blue-soft);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+}
+
+.btn-undo:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   BARRA LATERAL COLAPSABLE
+   ========================================================================== */
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 280px;
+  background: var(--bg-sidebar);
+  border-right: 2px solid var(--border-strong);
+  z-index: 50;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transform: translateX(-100%);
+  transition: transform var(--transition-fast);
+}
+
+.sidebar.open {
+  transform: translateX(0);
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--border-subtle);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--ink-primary);
+}
+
+.sidebar-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--transition-fast);
+}
+
+.sidebar-action:hover {
+  background: var(--accent-blue-soft);
+  border-color: var(--accent-blue);
+}
+
+.sidebar-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-top: 8px;
+}
+
+.chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.chat-item {
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chat-item.active {
+  border: 2px dashed var(--accent-blue);
+  background: var(--accent-blue-soft);
+  font-weight: 700;
+  color: var(--accent-blue);
+}
+
+/* ==========================================================================
+   BARRA INFERIOR Y MINIMAPA RADAR
+   ========================================================================== */
+.bottom-dock {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(680px, calc(100vw - 340px));
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.branch-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  align-self: flex-start;
+  box-shadow: var(--shadow-card);
+}
+
+.prompt-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-surface);
+  border: 2.5px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 6px 8px 6px 16px;
+  box-shadow: 0 8px 20px rgba(17, 24, 39, 0.12);
+}
+
+.prompt-form:focus-within {
+  border-color: var(--accent-blue);
+}
+
+.prompt-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  color: var(--ink-primary);
+  background: transparent;
+}
+
+.send-btn {
+  background: var(--accent-blue);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.send-btn:hover {
+  opacity: 0.92;
+}
+
+.minimap-panel {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  width: 220px;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 10px;
+  z-index: 35;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.minimap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.zoom-btn {
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-canvas);
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zoom-btn:hover {
+  background: var(--accent-blue-soft);
+  border-color: var(--accent-blue);
+}
+
+.minimap-box {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  background: var(--bg-canvas);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+.minimap-viewport-rect {
+  position: absolute;
+  border: 2px solid var(--accent-blue);
+  background: rgba(29, 78, 216, 0.14);
+  pointer-events: none;
+}
+
+.pan-hint {
+  position: fixed;
+  bottom: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(17, 24, 39, 0.88);
+  color: #ffffff;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  z-index: 30;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-fast);
+}
+
+.pan-hint.visible {
+  opacity: 1;
+}
+
+.toast {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  background: var(--ink-primary);
+  color: #ffffff;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  z-index: 60;
+  opacity: 0;
+  pointer-events: none;
+  transition: all var(--transition-fast);
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.sidebar {
+  width: 260px;
+  transform: translateX(0);
+  border-right: 1.5px solid #9ca8b1;
+  border-radius: 0 18px 18px 0;
+  padding: 20px 14px;
+  gap: 12px;
+}
+.sidebar.closed { transform: translateX(-105%); }
+.sidebar-header { border-bottom: 0; padding: 2px 3px 12px; }
+.brand { font-size: 17px; letter-spacing: -.35px; }
+.brand svg { width: 42px; height: 42px; }
+.sidebar-action { border-radius: 12px; min-height: 44px; background: #eef1f3; }
+.chat-list { gap: 7px; }
+.chat-item { min-height: 42px; border-radius: 11px; background: transparent; }
+.chat-item.active { background: #eef3f6; }
+
+.canvas-viewport { left: 260px; background-color: #f7f8fa; background-size: 26px 26px; }
+.top-bar { left: 278px; right: 18px; top: 14px; gap: 9px; }
+.icon-btn { width: 40px; height: 40px; border-width: 1.5px; }
+
+.minimap-panel { width: 205px; }
+
+@media (max-width: 900px) {
+body.sidebar-collapsed .bottom-dock { left: 50%; width: min(680px, calc(100vw - 40px)); }
+body.sidebar-collapsed .welcome-screen { left: 0; }
+
+.node-context .node-header { margin-bottom: 10px; }
+.node-context .body-text { line-height: 1.55; }
+
+  .bottom-dock, body.sidebar-collapsed .bottom-dock { left: 50%; width: calc(100vw - 28px); }
+  .minimap-panel { right: 10px; bottom: 86px; width: 170px; }
+  .welcome-screen, body.sidebar-collapsed .welcome-screen { left: 0; }
+}
+@media (max-width: 560px) {
+  .top-bar { gap: 6px; }
+  .top-bar .btn-undo { width: 40px; overflow: hidden; white-space: nowrap; font-size: 0; }
+  .top-bar .btn-undo::first-letter { font-size: 18px; }
+  .search-box { padding: 0 9px; }
+  .search-box input { font-size: 12px; }
+  .bottom-dock { bottom: 10px; }
+  .branch-indicator { max-width: 100%; font-size: 10px; }
+  .minimap-panel { width: 145px; bottom: 82px; }
+  .minimap-box { height: 82px; }
+  .node-response { width: min(560px, 88vw); }
+  .node-prompt { width: min(440px, 84vw); }
+  .node-context { width: min(390px, 84vw); }
+  .timeline-item { grid-template-columns: 28px 1fr 72px; gap: 7px; }
+  .thumb-card { width: 72px; height: 58px; }
+}
+
+/* =====================================================================
+   V3: barra de herramientas de la pizarra (notas, relacionar, borrar, deshacer/rehacer)
+   ===================================================================== */
+.board-toolbar { position: fixed; left: 278px; top: 68px; z-index: 38; width: 156px; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; background: var(--bg-surface); border: 1.5px solid var(--border-strong); border-radius: 14px; box-shadow: var(--shadow-card); user-select: none; }
+body.sidebar-collapsed .board-toolbar { left: 18px; }
+.welcome-screen:not(.hidden) ~ .board-toolbar { display: none; }
+.tool-btn { position: relative; overflow: hidden; display: flex; align-items: center; gap: 9px; width: 100%; height: 38px; padding: 0 10px;
+  background: #f3f6f8; border: 1.5px solid #b7c0c7; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 650; color: var(--ink-primary); cursor: pointer; text-align: left; }
+.tool-btn svg { flex: 0 0 auto; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; position: relative; z-index: 1; }
+.tool-btn span { position: relative; z-index: 1; }
+.tool-btn:hover:not(:disabled) { background: var(--accent-blue-soft); border-color: var(--accent-blue); }
+.tool-btn.active { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; }
+#toolDelete.active { background: #b91c1c; border-color: #b91c1c; }
+.tool-btn:disabled { opacity: .4; cursor: not-allowed; }
+.tool-btn::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(185, 28, 28, .32); pointer-events: none; }
+.tool-btn.pressing::after { animation: holdFill 1s linear forwards; }
+@keyframes holdFill { to { width: 100%; } }
+.tool-sep { height: 1px; background: var(--border-subtle); margin: 2px 0; }
+.tool-hint { font-size: 10px; line-height: 1.3; color: var(--ink-muted); padding: 0 3px; margin-top: -2px; }
+.canvas-viewport.tool-delete .node:hover { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, .2); }
+.canvas-viewport.tool-delete .node, .canvas-viewport.tool-link .node { cursor: crosshair; }
+
+/* ==========================================================================
+   INDICADOR VISUAL DE MIRADA (WEBGAZER)
+   ========================================================================== */
+.gaze-indicator {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  background: rgba(49, 91, 117, 0.22);
+  border: 2px solid var(--accent-blue);
+  box-shadow: 0 0 12px rgba(49, 91, 117, 0.45);
+  pointer-events: none;
+  z-index: 9999;
+  display: none;
+  transition: transform 0.06s linear;
+}
+
+/* Ocultar el recuadro de cámara de WebGazer para mantener limpia la UI */
+#webgazerVideoContainer {
+  display: none !important;
+}
+
