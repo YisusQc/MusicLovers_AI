@@ -60,3 +60,39 @@
 .eval-overlay-options input {width:94px;accent-color:var(--accent-blue,#315b75);}
 .eval-overlay-note {color:var(--ink-secondary,#374151);font-size:11px;}
 
+/* Integrated musical exploration and selectable node content. */
+.node {cursor:default;user-select:text;-webkit-user-select:text;}
+.node .node-body,.node .combined-query-title,.node .node-title,.node .node-prompt-text,.node .relation-body {cursor:text;}
+.node button,.node a,.node summary {cursor:pointer;user-select:none;}
+.node-drag-grip {position:absolute;right:18px;top:-10px;display:grid;place-items:center;width:25px;height:18px;border:1px solid #b4bec8;border-radius:6px;background:#fff;color:#64748b;font-size:15px;line-height:1;cursor:grab;user-select:none;z-index:2;}
+.node.dragging .node-drag-grip {cursor:grabbing;}
+.node.selected::before {content:none;}
+.node ::selection {background:#bad9f3;color:#172b40;}
+.canvas-viewport.tool-delete .node *,.canvas-viewport.tool-link .node * {cursor:crosshair;}
+.pan-hint {display:none!important;}
+.d-body {cursor:text;gap:12px;}
+.d-body .d-btn {user-select:none;white-space:normal;text-align:left;}
+.d-factline {font-size:12.5px;color:var(--ink-secondary);line-height:1.6;}
+.d-factline b {color:var(--ink-primary);}
+.d-aspects {display:flex;flex-wrap:wrap;gap:6px;}
+.d-aspects .d-btn[data-d="branch"] {border:1px solid #93b5d2;background:#edf5ff;color:#234b71;border-radius:999px;padding:8px 12px;}
+.d-aspects .d-btn[data-d="branch"]:hover {background:#dcecff;}
+.d-search {display:flex;gap:6px;align-items:center;}
+.d-search input {flex:1;min-width:0;}
+.d-search-results {display:grid;gap:6px;}
+.d-item.d-result {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 10px;}
+.d-item.d-result > div {min-width:0;overflow-wrap:anywhere;}
+.d-result .d-btn {white-space:nowrap;}
+.d-comparison {display:grid;gap:7px;border-top:1px solid var(--border-subtle);padding-top:6px;}
+.d-comparison p {color:var(--ink-secondary);}
+.d-comparison-row {display:grid;grid-template-columns:57px minmax(0,1fr) minmax(0,1fr) 55px;gap:6px;border-top:1px solid #e4e9ee;padding:8px 0;align-items:start;font-size:11.5px;line-height:1.35;overflow-wrap:anywhere;}
+.d-comparison-row > b {color:#374151;}
+.d-comparison-row > small {font-size:10px;color:#64748b;line-height:1.45;}
+.d-comparison-row .d-similar {color:#166534;font-weight:700;}
+.d-comparison-header {border:none;padding:4px 0;color:#36566b;}
+.d-secondary {border-top:1px solid #e4e9ee;padding-top:8px;}
+.d-note {white-space:pre-wrap;padding:8px 10px;background:#f8fafc;border-left:3px solid #b6c7d5;border-radius:4px;}
+.d-note-form {display:grid;gap:6px;justify-items:start;}
+.d-note-form textarea {min-height:52px;}
+.d-launch {border-radius:8px;}
+.d-body > [data-d="note"] {justify-self:start;border-color:transparent;background:transparent;padding:4px 2px;text-decoration:underline;text-underline-offset:2px;}

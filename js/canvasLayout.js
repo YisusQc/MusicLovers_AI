@@ -115,14 +115,22 @@ function renderAll(onComplete = null) {
       { const sel = window.getSelection();
         if (sel && !sel.isCollapsed && sel.rangeCount && el.contains(sel.getRangeAt(0).commonAncestorContainer)) return; }
       if (e.target.closest('textarea')) {
-        if (state.selectedNodeId !== node.id) { selectNode(node.id, node.topicKey); renderAll(() => focusNote(node.id)); }
+        if (state.selectedNodeId !== node.id) {
+          selectNode(node.id, node.topicKey);
+          nodesContainer.querySelectorAll('.node.selected').forEach(other=>other.classList.remove('selected'));
+          el.classList.add('selected'); // preserve focus, caret and draft
+        }
         return;
       }
       selectNode(node.id, node.topicKey);
       renderAll();
     });
     el.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || e.target.closest('button') || e.target.closest('.keyword-trigger') || e.target.closest('.node-ports') || e.target.closest('textarea') || e.target.closest('input') || e.target.closest('.lyric-text') || e.target.closest('.entity-link')) return;
+      if (e.button !== 0 || state.tool || state.pendingRelationFrom) return;
+      if (e.target.closest('button, a, input, textarea, select, summary, .keyword-trigger, .node-ports, .entity-link, .player-track')) return;
+      // Drag only from the card boundary, grip or Alt+drag. All written content remains selectable.
+      if (e.target !== el && !e.target.closest('.node-drag-grip') && !e.altKey) return;
+      e.preventDefault();
       state.draggedNode = node;
       state.nodeDragStart = { x: e.clientX, y: e.clientY, nodeX: node.x, nodeY: node.y, moved: false, snap: snapshot() };
       e.stopPropagation();
@@ -230,6 +238,12 @@ function renderAll(onComplete = null) {
     deleteBtn.textContent = '×';
     deleteBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteNode(node.id); });
     // Mantener minimizar y eliminar agrupados en el encabezado del nodo.
+    const grip = document.createElement('span');
+    grip.className = 'node-drag-grip';
+    grip.textContent = '⠿';
+    grip.title = 'Mover nodo';
+    grip.setAttribute('aria-hidden','true');
+    el.appendChild(grip);
     const header = el.querySelector('.node-header');
     if (header) {
       let controls = header.querySelector('.node-controls');
@@ -583,4 +597,5 @@ function arrangeNodes() {
   })();
   showToast('Nodos ordenados · Deshacer los devuelve a su sitio');
 }
+
 

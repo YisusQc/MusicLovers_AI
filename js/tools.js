@@ -32,7 +32,7 @@ function getTopic(key) {
 }
 
 function isSongNode(n) {
-  return !!n && (n.topicKey === SONG_TOPIC_KEY || String(n.subtype || '').startsWith('song_'));
+  return !!n && (n.topicKey === SONG_TOPIC_KEY || /^(song_|discovery_)/.test(String(n.subtype || '')));
 }
 
 function suggestionsFor(composer) {
@@ -46,7 +46,7 @@ function suggestionsFor(composer) {
 }
 
 function buildSongQueryGuide(q) {
-  return `Guía demostrativa para investigar «${q}»: localiza el fragmento o el dato exacto en la letra, consulta al menos dos fuentes (entrevistas, wikis, artículos) y anota qué interpretación respalda cada una.`;
+  return buildTextAnswer({quote: q, track: null}, q);
 }
 
 function openQueryComposer(parentId = null) {
@@ -145,7 +145,7 @@ function handleUserQuery(rawQuery, forcedParentId = null) {
     if (parentIsSong) {
       targetFocusNode = createNode({ type: 'response', subtype: 'song_detail', topicKey: SONG_TOPIC_KEY, treeIndex,
         parentId: parentNode.id, isLateral: false, branchOffsetIndex: 0,
-        queryTitle: query, title: 'Exploración de la consulta', detailText: buildSongQueryGuide(query) });
+        queryTitle: query, title: 'Sobre la canción', songId: parentNode.songId, track: typeof Discovery !== 'undefined' ? Discovery.trackFor(parentNode) : null, detailText: buildTextAnswer({quote: query, songId: parentNode.songId, track: typeof Discovery !== 'undefined' ? Discovery.trackFor(parentNode) : null}, query) });
       state.edges.push({ from: parentNode.id, to: targetFocusNode.id, style: 'vertical' });
     } else if (qLower.includes('integrante') || qLower.includes('miembro')) {
       // Para resultados múltiples se conserva una tarjeta de consulta-resumen.
@@ -219,6 +219,8 @@ function buildCustomArtistEntry(query) {
 }
 
 function spawnContextNode(sourceNodeId, keyword) {
+  const selection=window.getSelection();
+  if(selection&&!selection.isCollapsed)return;
   const existing = state.nodes.find(n => n.type === 'context' && n.parentId === sourceNodeId);
   if (existing) {
     existing.collapsed = false;
@@ -385,37 +387,6 @@ function createSongSubtask(parentId, question) {
   const parent = state.nodes.find(n => n.id === parentId);
   if (!parent) return;
   pushHistory();
-  const details = {
-    'Significado del fragmento': `Analiza el sentido literal y posible sentido figurado del verso seleccionado: «${getSongLines(parent)[parent.selectedVerse] || 'fragmento seleccionado'}». Esta es una guía de análisis demostrativa.`,
-    'Contexto y origen del fragmento': parent.songId === 'amazing grace'
-      ? 'Amazing Grace fue escrita por John Newton y publicada en 1779. Investiga el contexto histórico, religioso y biográfico de su creación, distinguiendo datos documentados de interpretaciones posteriores.'
-      : 'Investiga cuándo y por qué se escribió este fragmento: entrevistas, créditos oficiales y declaraciones de sus autores. Distingue datos documentados de teorías de fans.',
-    'Metáforas y expresiones del fragmento': parent.songId === 'amazing grace'
-      ? 'Identifica imágenes como estar perdido, ser encontrado o estar ciego y analiza cómo pueden funcionar como metáforas de transformación y comprensión.'
-      : 'Busca expresiones con posible sentido figurado en el verso seleccionado y anota qué significados sugiere cada una.',
-    'Interpretaciones de otras personas': 'Compara interpretaciones históricas, religiosas y personales del verso. Registra quién propone cada lectura y qué evidencia aporta.',
-    'Buscar letra original': 'Localiza una fuente fiable de la letra de Love Shot. Comprueba que el título y el artista indiquen EXO y evita copiar contenido de fuentes dudosas.',
-    'Comprobar canción': 'Verifica título, artista, versión y correspondencia con la grabación que estás escuchando.',
-    'Escuchar y leer': 'Reproduce la canción y sigue la letra. Identifica estrofas, versos y estribillo para ubicar los fragmentos.',
-    'Seleccionar un verso': 'Elige un verso concreto, cópialo como referencia breve y explica qué aspecto te genera curiosidad.',
-    'Detectar metáforas': 'Busca expresiones que puedan tener un sentido figurado y anota qué significados posibles sugieren.',
-    'Anotar una duda': 'Formula una pregunta específica sobre el fragmento: qué significa, a quién se dirige o qué emoción comunica.',
-    'Fecha y lanzamiento': 'Investiga la fecha de lanzamiento y distingue entre el lanzamiento del sencillo, el vídeo musical y el álbum.',
-    'Álbum y autores': 'Identifica el álbum al que pertenece la canción y consulta créditos oficiales para compositores y productores.',
-    'Contexto de creación': 'Busca entrevistas o declaraciones que expliquen las decisiones creativas y el contexto de la canción.',
-    'Buscar interpretaciones': 'Busca el fragmento junto con “Love Shot” y “EXO”. Registra qué interpretación ofrece cada fuente y qué argumentos presenta.',
-    'Revisar Reddit y blogs': 'Consulta discusiones de fans, blogs y comentarios. Distingue las teorías de fans de las declaraciones verificables.',
-    'Contrastar fuentes': 'Busca una segunda fuente independiente y compara qué elementos coinciden y cuáles son interpretaciones particulares.',
-    'Crear ficha del fragmento': 'Organiza el verso, la duda inicial, las interpretaciones encontradas y la conclusión provisional en una misma ficha.',
-    'Guardar enlace': 'Registra el título de la página, autor o sitio, URL y fecha de consulta para poder volver a la fuente.',
-    'Organizar notas': 'Agrupa las notas por fragmento y separa la letra original, las fuentes externas y tus propias observaciones.',
-    'Comparar dos fuentes': 'Coloca las dos interpretaciones lado a lado. Identifica similitudes, diferencias y evidencias utilizadas.',
-    'Relacionar con el contexto': 'Contrasta las interpretaciones con la información de lanzamiento, créditos y declaraciones sobre la creación.',
-    'Evaluar argumentos': 'Valora qué interpretación está mejor respaldada por el texto y por fuentes confiables, sin asumir que existe una única lectura.',
-    'Definir tema principal': 'Resume en una frase el tema central que identificas en la canción y señala qué fragmentos respaldan esa idea.',
-    'Formular el mensaje': 'Explica qué mensaje consideras que transmite la canción y cómo se relacionan sus versos con ese mensaje.',
-    'Redactar conclusión': 'Redacta una interpretación personal que distinga lo que dicen las fuentes de tu propia lectura y justifica tus conclusiones.'
-  };
   const parentEl = document.getElementById(parent.id);
   const x = parent.x + (parentEl ? parentEl.offsetWidth : 650) + 100;
   let y = parent.y + 34;
@@ -434,7 +405,7 @@ function createSongSubtask(parentId, question) {
     y = Math.max(y, bottom + 50);
   });
   const prompt = createNode({ type: 'prompt', topicKey: SONG_TOPIC_KEY, treeIndex: parent.treeIndex, parentId: parent.id, manualPosition: true, x, y, title: question });
-  const response = createNode({ type: 'response', subtype: 'song_detail', topicKey: SONG_TOPIC_KEY, treeIndex: parent.treeIndex, parentId: prompt.id, title: `Explorar: ${question}`, detailText: details[question] || 'Profundiza en esta subtarea, registra la fuente consultada y relaciona el hallazgo con la pregunta inicial.' });
+  const response = createNode({ type: 'response', subtype: 'song_detail', topicKey: SONG_TOPIC_KEY, treeIndex: parent.treeIndex, parentId: prompt.id, title: `Explorar: ${question}`, detailText: buildTextAnswer({quote: question, songId: parent.songId, track: typeof Discovery !== 'undefined' ? Discovery.trackFor(parent) : null}, question) });
   state.edges.push(
     { from: parent.id, to: prompt.id, style: 'relation', verseIndex: Number.isInteger(parent.selectedVerse) ? parent.selectedVerse : null },
     { from: prompt.id, to: response.id, style: 'vertical' }
@@ -442,7 +413,7 @@ function createSongSubtask(parentId, question) {
   state.selectedNodeId = response.id;
   state.activeTopicKey = SONG_TOPIC_KEY;
   renderAll(() => focusCameraOn(response.x - 100, response.y - 60));
-  showToast('Nueva subtarea creada desde la etapa seleccionada');
+  
 }
 
 /* =====================================================================
@@ -495,7 +466,7 @@ function changeSong(nodeId, rawTitle, rawArtist) {
   }
   const song = SONG_CATALOG[newKey];
   const label = song.title + (authorOf(song) ? ' — ' + authorOf(song) : '');
-  node.songId = newKey; node.title = label;
+  node.songId = newKey; node.title = label; delete node.track;
   node.userLyrics = null; node.selectedVerse = -1; node.fragments = []; node.entityNodes = {}; node.pasteDraft = ''; node.songEditing = false;
   node.queryTitle = `Quiero comprender el significado de ${song.title}${authorOf(song) ? ' de ' + authorOf(song) : ''}`;
   node.queryFlipped = false;
@@ -531,7 +502,7 @@ function captureLyricSelection() {
   const elOf = n => (n.nodeType === 3 ? n.parentElement : n);
   const sEl = elOf(range.startContainer), eEl = elOf(range.endContainer);
   const container = (sEl && sEl.closest && sEl.closest('.lyric-lines')) || (eEl && eEl.closest && eEl.closest('.lyric-lines'));
-  if (!container) return null;
+  if (!container || !container.contains(range.startContainer) || !container.contains(range.endContainer)) return null;
   const nodeEl = container.closest('.node');
   const node = nodeEl && state.nodes.find(n => n.id === nodeEl.id);
   if (!node) return null;
@@ -560,7 +531,7 @@ let pendingSel = null;
 function hideSelPop() { selPop.classList.remove('show'); pendingSel = null; }
 function maybeShowSelPop() {
   if (state.tool || state.linking || state.draggedNode) { hideSelPop(); return; }
-  const cap = captureLyricSelection() || captureEntitySelection();
+  const cap = captureLyricSelection() || captureEntitySelection() || captureNodeTextSelection();
   if (!cap) { hideSelPop(); return; }
   pendingSel = cap;
   selPop.querySelector('button').textContent = cap.entity ? '＋ Explicar «' + (cap.entity.name.length > 28 ? cap.entity.name.slice(0, 27) + '…' : cap.entity.name) + '»' : '＋ Preguntar sobre esta parte';
@@ -573,6 +544,7 @@ function maybeShowSelPop() {
 }
 document.addEventListener('mouseup', e => { if (e.target.closest && e.target.closest('.sel-pop')) return; setTimeout(maybeShowSelPop, 15); });
 document.addEventListener('touchend', () => setTimeout(maybeShowSelPop, 350));
+document.addEventListener('keyup', e => { if (e.shiftKey || e.key === 'Shift') setTimeout(maybeShowSelPop, 15); });
 document.addEventListener('mousedown', e => { if (!(e.target.closest && e.target.closest('.sel-pop'))) hideSelPop(); }, true);
 selPop.addEventListener('mousedown', e => e.preventDefault());
 selPop.querySelector('button').addEventListener('click', () => {
@@ -580,7 +552,7 @@ selPop.querySelector('button').addEventListener('click', () => {
   const cap = pendingSel;
   hideSelPop();
   window.getSelection().removeAllRanges();
-  if (cap.entity) openEntityNode(cap.entity.nodeId, cap.entity.kind); else createFragmentNode(cap);
+  if (cap.entity) openEntityNode(cap.entity.nodeId, cap.entity.kind); else if (cap.text) createTextFragmentNode(cap); else createFragmentNode(cap);
 });
 canvasViewport.addEventListener('wheel', hideSelPop, { passive: true });
 
@@ -643,9 +615,13 @@ function askFragment(nodeId, rawQ) {
   if (!node) return;
   const q = (rawQ || '').trim();
   if (!q) { showToast('Escribe tu pregunta sobre este fragmento'); return; }
+  if (typeof Discovery !== 'undefined' && Discovery.isQuery(q)) {
+    node.askDraft='';
+    return Discovery.fromQuery(q,node.id);
+  }
   pushHistory();
   node.thread = node.thread || [];
-  node.thread.push({ q, a: node.subtype === 'song_entity' ? buildEntityAnswer(node, q) : buildFragmentAnswer(node, q) });
+  node.thread.push({ q, a: node.subtype === 'song_entity' ? buildEntityAnswer(node, q) : node.selectionKind === 'text' ? buildTextAnswer(node, q) : buildFragmentAnswer(node, q) });
   node.askDraft = '';
   state.selectedNodeId = node.id;
   renderAll(() => focusFragInput(nodeId));
@@ -746,9 +722,45 @@ function captureEntitySelection() {
   const elOf = n => (n.nodeType === 3 ? n.parentElement : n);
   const a = elOf(range.startContainer), b = elOf(range.endContainer);
   const ent = (a && a.closest && a.closest('.entity-link')) || (b && b.closest && b.closest('.entity-link'));
-  if (!ent) return null;
+  if (!ent || !ent.contains(range.startContainer) || !ent.contains(range.endContainer)) return null;
   const nodeEl = ent.closest('.node');
   if (!nodeEl) return null;
   return { entity: { nodeId: nodeEl.id, kind: ent.dataset.entity, name: ent.textContent.trim() }, rect: range.getBoundingClientRect() };
 }
 
+
+
+// Text selection works in all content nodes, without treating a general quote as a lyric.
+function captureNodeTextSelection() {
+  const sel=window.getSelection();
+  if(!sel||sel.isCollapsed||!sel.rangeCount)return null;
+  const range=sel.getRangeAt(0);
+  const element=n=>n.nodeType===3?n.parentElement:n;
+  const a=element(range.startContainer),b=element(range.endContainer);
+  const source=a?.closest?.('.node');
+  if(!source||source!==b?.closest?.('.node'))return null;
+  const controls='button,input,textarea,select,summary,.node-drag-grip,.node-controls';
+  if(a.closest(controls)||b.closest(controls))return null;
+  const text=sel.toString().trim().slice(0,1800);
+  if(!text||!state.nodes.some(n=>n.id===source.id))return null;
+  return {nodeId:source.id,text,rect:range.getBoundingClientRect()};
+}
+
+function createTextFragmentNode(cap) {
+  const parent=state.nodes.find(n=>n.id===cap.nodeId);
+  if(!parent||!cap.text?.trim())return;
+  let node=state.nodes.find(n=>n.parentId===parent.id&&n.selectionKind==='text'&&n.quote===cap.text);
+  if(!node){
+    pushHistory();
+    const track=typeof Discovery!=='undefined'?Discovery.trackFor(parent):null;
+    node=createNode({type:'response',subtype:'song_fragment',selectionKind:'text',topicKey:parent.topicKey,
+      treeIndex:parent.treeIndex,parentId:parent.id,songId:parent.songId,track:track?{...track}:null,
+      title:cap.text.slice(0,48),quote:cap.text,thread:[],askDraft:''});
+    state.edges.push({from:parent.id,to:node.id,style:'vertical'});
+  }
+  node.collapsed=false;
+  selectNode(node.id,node.topicKey);
+  state.scale=Math.max(.8,state.scale);applyTransform(false);
+  renderAll(()=>{focusCameraOn(node.x-80,node.y-65);focusFragInput(node.id);});
+  return node;
+}

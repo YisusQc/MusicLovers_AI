@@ -39,8 +39,9 @@ function initializeDemo() {
   });
   state.selectedNodeId = root.id;
   renderAll(() => focusCameraOn(root.x - 40, 0));
-  showToast('Selecciona un verso para explorar su significado o contexto');
+
 }
 
 startFresh();
+
 

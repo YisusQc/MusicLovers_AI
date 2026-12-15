@@ -22,9 +22,11 @@ function buildResponseNodeHTML(node) {
   if (node.subtype === 'song_fragment') {
     const thread = (node.thread || []).length
       ? `<div class="frag-thread">${node.thread.map(t => `<div class="frag-q">${escapeHtml(t.q)}</div><div class="frag-a">${escapeHtml(t.a)}</div>`).join('')}</div>` : '';
-    const quick = ['¿Qué significa?', '¿Cuál es su contexto?', '¿Hay metáforas aquí?', '¿Cómo lo interpretan otras personas?'];
+    const quick = node.selectionKind === 'text'
+      ? ['¿Qué significa?', '¿Cómo influye en la música?', '¿Puedes darme un ejemplo?']
+      : ['¿Qué significa?', '¿Cuál es su contexto?', '¿Hay metáforas aquí?', '¿Cómo lo interpretan otras personas?'];
     return `
-      <div class="node-header"><h3 class="node-title">Fragmento de la letra</h3><div class="node-controls"><button type="button" class="mini-btn" onclick="toggleCollapseNode('${node.id}')">${node.collapsed ? '↗' : '−'}</button></div></div>
+      <div class="node-header"><h3 class="node-title">${node.selectionKind === 'text' ? 'Sobre el fragmento' : 'Fragmento de la letra'}</h3><div class="node-controls"><button type="button" class="mini-btn" onclick="toggleCollapseNode('${node.id}')">${node.collapsed ? '↗' : '−'}</button></div></div>
       <div class="node-body">
         <blockquote class="frag-quote">${escapeHtml(node.quote || '')}</blockquote>
         ${thread}
@@ -51,19 +53,19 @@ function buildResponseNodeHTML(node) {
   }
   if (node.subtype === 'song_task') {
     const task = SONG_WORKFLOW.find(item => item.id === node.taskId);
-    if (!task) return '<div class="node-title">Etapa de investigación</div>';
+    if (!task) return '<div class="node-title">Canción</div>';
     return `
       <div class="node-header">
-        <h3 class="node-title"><span class="song-stage-number">${task.number}</span>${escapeHtml(task.title)}</h3>
+        <h3 class="node-title">${escapeHtml(task.title)}</h3>
         <div class="node-controls"><button type="button" class="mini-btn" onclick="toggleCollapseNode('${node.id}')" title="${node.collapsed ? 'Expandir nodo' : 'Minimizar nodo'}">${node.collapsed ? '↗' : '−'}</button></div>
       </div>
       <div class="node-body">
-        <ol class="song-task-list">${task.steps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
+
         <div class="song-actions">${task.actions.map(action => `<button type="button" class="song-action-chip" data-question="${escapeHtml(action)}">${escapeHtml(action)}</button>`).join('')}</div>
       </div>`;
   }
   if (node.subtype === 'song_detail') {
-    const detail = node.detailText || 'Explora esta subtarea, registra la fuente consultada y conecta sus hallazgos con los fragmentos de la canción.';
+    const detail = node.detailText || 'La melodía, el ritmo y la letra contribuyen al significado de una canción.';
     return `
       <div class="node-header"><h3 class="node-title">${escapeHtml(node.title)}</h3><button type="button" class="mini-btn" onclick="toggleCollapseNode('${node.id}')">${node.collapsed ? '↗' : '−'}</button></div>
       <div class="node-body"><div class="song-detail-note">${escapeHtml(detail)}</div></div>`;
@@ -219,28 +221,13 @@ function renderLyricLine(node, line, i, playable) {
 }
 
 function buildFragmentAnswer(node, q) {
-  const s = q.toLowerCase();
-  const quote = '«' + String(node.quote || '').replace(/\s+/g, ' ') + '»';
-  const amazing = node.songId === 'amazing grace';
-  if (/metáfor|metafor|figurad|símbol|simbol|imagen/.test(s)) {
-    return amazing
-      ? `En ${quote} se suelen leer imágenes como estar perdido, ser encontrado o ver tras la ceguera como metáforas de una transformación personal. Conviene distinguir lo que dice el texto de lo que añaden las lecturas posteriores.`
-      : `Para buscar metáforas en ${quote}, señala las expresiones que no se entienden de forma literal y anota qué dos ideas se comparan. Después contrasta tu lectura con al menos una fuente externa.`;
+  const question = q.toLowerCase();
+  if (node.songId === 'amazing grace') {
+    if (/context|origen|autor|escrib|compuso/.test(question)) return 'Amazing Grace fue publicada en 1779. La letra de John Newton expresa una transformación espiritual y un sentimiento de gratitud.';
+    if (/metáfor|metafor|figurad|símbol/.test(question)) return 'El contraste entre estar perdido y ser encontrado representa un cambio personal; la ceguera y la visión funcionan como imágenes de la comprensión espiritual.';
+    return 'El fragmento transmite gratitud y esperanza. Puede entenderse como el paso de una situación de incertidumbre a una nueva forma de ver la vida.';
   }
-  if (/context|origen|cuándo|cuando|por qué|porque|escrib|compuso|autor/.test(s)) {
-    return amazing
-      ? `Amazing Grace fue escrita por John Newton y publicada en 1779. Para ${quote}, mira cómo su biografía y el contexto religioso de la época pudieron influir, separando datos documentados de interpretaciones posteriores.`
-      : `Para ubicar ${quote} en su contexto, revisa créditos oficiales, entrevistas y declaraciones de sus autores sobre cuándo y por qué se escribió. Distingue los datos verificables de las teorías de fans.`;
-  }
-  if (/otras|otros|interpret|opin|fans|lectura/.test(s)) {
-    return `Sobre ${quote} suelen convivir varias lecturas: la literal, la personal y la que proponen críticos o fans. Anota quién defiende cada una y con qué evidencia antes de formar la tuya.`;
-  }
-  if (/signific|quiere decir|sentido|qué dice|que dice|explica/.test(s)) {
-    return amazing
-      ? `${quote} puede leerse de forma literal y también como relato de cambio personal, de la culpa a la gratitud. Contrástalo con al menos dos fuentes antes de fijar tu interpretación.`
-      : `Lectura literal de ${quote}: describe lo que el texto dice de forma directa. Para el sentido de fondo, pregúntate quién habla, a quién se dirige y qué emoción domina, y contrástalo con dos fuentes.`;
-  }
-  return `Sobre ${quote}: aquí se conectaría con una IA y con fuentes reales para responder «${q}». Por ahora, ubica el fragmento en la letra, anota tu duda y busca al menos dos fuentes que la traten.`;
+  return buildTextAnswer(node,q);
 }
 
 function entityDb(node) {
@@ -260,13 +247,13 @@ function entityInfo(node) {
       facts.push(['Etapas', db.timeline.map(t => t.era).join(' · ')]);
       return { summary: db.timeline[0].text, facts };
     }
-    return { summary: `Ficha de demostración sobre ${name}: aquí se resumirán su origen, integrantes, discografía y etapas.`, facts: [] };
+    return { summary: `La propuesta musical de ${name} combina melodías expresivas con contrastes de intensidad.`, facts: [] };
   }
   const song = SONG_CATALOG[node.songId] || { title: name };
   const facts = [['Título', song.title]];
   if (authorOf(song)) facts.push(['Artista', authorOf(song)]);
   facts.push(['Letra', song.demo ? 'De demostración (inventada)' : 'Completa']);
-  return { summary: `Ficha de demostración de «${song.title}»${authorOf(song) ? ' de ' + authorOf(song) : ''}: aquí se resumirán su lanzamiento, álbum, autores y contexto de creación.`, facts };
+  return { summary: `«${song.title}» presenta una melodía expresiva, con variaciones de intensidad y un motivo que se repite en el estribillo.`, facts };
 }
 
 function entityQuickQuestions(node) {
@@ -277,7 +264,7 @@ function entityQuickQuestions(node) {
 
 function buildEntityAnswer(node, q) {
   const s = q.toLowerCase(), name = node.entityName, kind = node.entityKind;
-  const generic = `Aquí se conectaría con una IA y con fuentes reales para responder «${q}» sobre ${name}. Por ahora, anota la duda y contrástala con al menos dos fuentes fiables.`;
+  const generic = buildTextAnswer({...node, quote:name},q);
   if (kind === 'artist') {
     const db = entityDb(node);
     const known = ENTITY_INFO['artist:' + name.toLowerCase()];
@@ -294,14 +281,14 @@ function buildEntityAnswer(node, q) {
       if (known) return 'Su obra más conocida es «Amazing Grace»; también se le atribuyen himnos como «Glorious Things of Thee Are Spoken».';
       return generic;
     }
-    if (/estilo|sonido|g[eé]nero/.test(s)) return `Para describir el estilo de ${name}, escucha dos o tres canciones representativas y anota instrumentación, ritmo y temas recurrentes.`;
+    if (/estilo|sonido|g[eé]nero/.test(s)) return generic;
     return generic;
   }
   const ag = node.songId === 'amazing grace';
-  if (/cu[aá]ndo|lanz|public|fecha|a[nñ]o/.test(s)) return ag ? 'Se publicó en 1779 en los Olney Hymns, de John Newton y William Cowper.' : `La fecha de «${name}» se confirma en créditos oficiales y plataformas; contrasta al menos dos fuentes.`;
-  if (/escrib|compuso|autor|qui[eé]n/.test(s)) return ag ? 'La letra es de John Newton; la melodía con la que hoy se canta es posterior y de tradición popular.' : `Consulta los créditos oficiales de «${name}»: compositores, letristas y productores.`;
-  if (/trata|significa|tema|sentido/.test(s)) return ag ? 'Habla de gracia, perdón y transformación personal: estar perdido y ser encontrado, estar ciego y ahora ver.' : `Para saber de qué trata «${name}», lee la letra completa, identifica el tema central y contrástalo con entrevistas o análisis publicados.`;
-  if (/context|creaci|origen|por qu[eé]/.test(s)) return ag ? 'Newton la escribió como clérigo en Olney, tras su pasado como marino vinculado al comercio de esclavos. Muchos leen la letra como reflejo de esa transformación; conviene separar los datos documentados de las lecturas posteriores.' : `Busca entrevistas y declaraciones sobre cómo y por qué se creó «${name}»; distingue los datos verificables de las teorías de fans.`;
+  if (/cu[aá]ndo|lanz|public|fecha|a[nñ]o/.test(s)) return ag ? 'Se publicó en 1779 en los Olney Hymns, de John Newton y William Cowper.' : generic;
+  if (/escrib|compuso|autor|qui[eé]n/.test(s)) return ag ? 'La letra es de John Newton; la melodía con la que hoy se canta es posterior y de tradición popular.' : generic;
+  if (/trata|significa|tema|sentido/.test(s)) return ag ? 'Habla de gracia, perdón y transformación personal: estar perdido y ser encontrado, estar ciego y ahora ver.' : generic;
+  if (/context|creaci|origen|por qu[eé]/.test(s)) return ag ? 'Newton la escribió como clérigo en Olney, tras su pasado como marino vinculado al comercio de esclavos. Muchos leen la letra como reflejo de esa transformación; conviene separar los datos documentados de las lecturas posteriores.' : generic;
   return generic;
 }
 
@@ -309,3 +296,22 @@ function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 
+
+
+// Local, illustrative responses. No external search or AI is required.
+function buildTextAnswer(node,q) {
+  const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const quote=String(node.quote||'').replace(/\s+/g,' ').trim();
+  const text=normalize(quote+' '+q);
+  const track=node.track;
+  const topic=track?.title||SONG_CATALOG[node.songId]?.title||'la canción';
+  if(/rock|punk|alternativo/.test(text))return 'El rock alternativo suele combinar guitarras, bajo y batería con cambios de intensidad. Un ritmo marcado y los contrastes entre estrofas y estribillos pueden explicar por qué dos canciones transmiten una energía parecida.';
+  if(/k-pop|dance|bailable|pop/.test(text))return 'Una base rítmica regular y acentos repetidos ayudan a que la música resulte bailable. La producción combina texturas electrónicas y melodías pegadizas con momentos de mayor intensidad.';
+  if(/ritmo|tempo|pulso|bateria|rapido|lento|intenso|medio/.test(text))return 'El ritmo organiza los sonidos y silencios en el tiempo. Un pulso medio puede sentirse intenso cuando hay acentos fuertes o percusión constante; dos canciones con tempos distintos también pueden compartir una sensación rítmica.';
+  if(/nostalg|melancol|sensacion|emocion|reflexiv|energetic|sensual/.test(text))return 'La sensación de una canción surge de la combinación entre armonía, timbre, velocidad e intensidad. Una melodía suave con pausas y acordes prolongados puede transmitir nostalgia, incluso si el ritmo se mantiene constante.';
+  if(/genero|estilo|similar|parecid|compar|diferent/.test(text))return 'Dos canciones pueden compartir género y, aun así, tener arreglos distintos. Los instrumentos, el pulso y la estructura permiten encontrar similitudes sin que sus melodías sean iguales.';
+  if(/metafor|simbol|figurad/.test(text))return 'Una metáfora expresa una emoción a través de una imagen: una luz puede representar esperanza y un camino puede sugerir una transformación. El sentido depende de cómo se relaciona con el resto de la letra.';
+  if(/context|origen|autor|lanzamiento|album|historia/.test(text))return 'El contexto creativo puede cambiar la lectura de una letra: los contrastes de sonido y las imágenes que aparecen en los versos sirven para expresar emociones, recuerdos o cambios personales.';
+  if(/ejemplo/.test(text))return 'Por ejemplo, una estrofa tranquila que desemboca en un estribillo más intenso puede representar un cambio de ánimo. Dos canciones con ese contraste pueden sentirse cercanas aunque sus melodías sean diferentes.';
+  return 'En '+topic+', una lectura posible es la búsqueda de cambio y conexión emocional. El mensaje se refuerza mediante la repetición de ideas, el contraste musical y la expresión de recuerdos. Es una interpretación de muestra que puede ampliarse desde otros fragmentos.';
+}

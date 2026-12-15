@@ -25,6 +25,14 @@
       document.getElementById('minimapPanel').style.display = 'flex';
       return Discovery.fromQuery(query, forcedParentId);
     }
+    const parent=state.nodes.find(n=>n.id===forcedParentId);
+    // A lyric/listening request connected to a discovery or general text node
+    // opens the shared player rather than an unrelated artist history.
+    if(parent && (isDiscoveryNode(parent)||parent.selectionKind==='text') &&
+      /^(?:quiero\s+)?(?:ver|leer|mostrar|escuchar|reproducir)\s+(?:la\s+)?(?:letra|canci[oó]n|esta canci[oó]n)|^(?:la\s+)?letra\s+(?:de esta canci[oó]n|de la canci[oó]n)/i.test(query)){
+      const track=Discovery.trackFor(parent);
+      if(track)return Discovery.listen(parent,track,/escuchar|reproducir/i.test(query));
+    }
     return originalHandleQuery(rawQuery, forcedParentId);
   };
 
@@ -70,3 +78,4 @@
     }
   };
 })();
+

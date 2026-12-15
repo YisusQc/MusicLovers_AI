@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/nodes.css" />
   <link rel="stylesheet" href="css/toolbar.css" />
-  <link rel="stylesheet" href="css/discovery-evaluation.css?v=5" />
+  <link rel="stylesheet" href="css/discovery-evaluation.css?v=6" />
 </head>
 <body>
 
@@ -50,8 +50,8 @@
       <button class="sidebar-close" id="closeSidebarBtn" title="Cerrar panel" aria-label="Cerrar panel">×</button>
     </div>
 
-    <button class="sidebar-action" id="newChatBtn">
-      <span>💬</span> Nuevo chat (limpiar lienzo)
+    <button class="sidebar-action" id="newChatBtn" title="Iniciar un chat nuevo y limpiar el lienzo actual">
+      <span>💬</span> Nuevo chat
     </button>
 
     <div class="sidebar-section-title">Chats recientes</div>
@@ -100,12 +100,12 @@
     </div>
   </main>
 
-  <div class="pan-hint" id="panHint">↔ ↕ Deslizar el lienzo para ver más árboles de conversación</div>
+  <div class="pan-hint" id="panHint"></div>
 
   <!-- BARRA INFERIOR -->
   <div class="bottom-dock" id="bottomDock" style="display: none;">
     <div class="branch-indicator" id="branchIndicator">
-      <span>Rama activa: <strong id="activeBranchName">Ninguna</strong> (si preguntas por otro artista se creará un árbol nuevo al lado)</span>
+      <span>Rama activa: <strong id="activeBranchName">Ninguna</strong></span>
     </div>
     <form class="prompt-form" id="dockForm">
       <input type="text" class="prompt-input" id="dockInput" placeholder="Escribe una pregunta sobre la canción o selecciona un nodo..." autocomplete="off" />
@@ -132,19 +132,20 @@
   <div class="toast" id="toast"></div>
 
 
-  <script src="js/data.js"></script>
+  <script src="js/data.js?v=6"></script>
   <script src="js/state.js"></script>
-  <script src="js/nodeBuilders.js"></script>
-  <script src="js/canvasLayout.js"></script>
+  <script src="js/nodeBuilders.js?v=6"></script>
+  <script src="js/canvasLayout.js?v=6"></script>
   <script src="js/canvasViewport.js"></script>
-  <script src="js/tools.js"></script>
+  <script src="js/tools.js?v=6"></script>
   <script src="js/interactions.js"></script>
-  <script src="js/discovery.js"></script>
-  <script src="js/discoveryIntegration.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/discovery.js?v=6"></script>
+  <script src="js/discoveryIntegration.js?v=6"></script>
+  <script src="js/main.js?v=6"></script>
   <script src="js/webgazer.js"></script>
   <script src="js/evaluation.js?v=5"></script>
   <script src="js/eyeTracking.js?v=5"></script>
 </body>
 </html>
+
 

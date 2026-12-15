@@ -36,10 +36,8 @@ const Discovery = (() => {
   const keys = Object.keys(fields);
   const find = (title,artist='') => tracks.find(t=>norm(t.title)===norm(title)&&(!artist||norm(t.artist)===norm(artist))) || (!artist?tracks.find(t=>norm(t.title)===norm(title)):null);
   const search = query => {const q=norm(query);return tracks.filter(t=>norm([t.title,t.artist,t.genre].join(' ')).includes(q));};
-  const make = (title,artist='') => ({id:'custom:'+norm(title)+'|'+norm(artist),title,artist,genre:'',rhythm:'',mood:'',label:'',video:''});
   const youtube = q => 'https://www.youtube.com/results?search_query='+encodeURIComponent(q);
   const spotify = q => 'https://open.spotify.com/search/'+encodeURIComponent(q);
-  const web = q => 'https://www.google.com/search?q='+encodeURIComponent(q);
   const query = t => [t.title,t.artist].filter(Boolean).join(' ');
   const open = url => window.open(url,'_blank','noopener,noreferrer');
   function videoId(input) {
@@ -59,92 +57,168 @@ const Discovery = (() => {
   function store(){try{localStorage.setItem(collectionKey,JSON.stringify(collection));return true;}catch{showToast('Guardado solo en memoria: almacenamiento local no disponible');return false;}}
   function download(name,data){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function rootOf(node){return state.nodes.find(n=>n.id===node.discoveryRoot)||node;}
-  function focus(node){selectNode(node.id,node.topicKey);state.scale=Math.max(.8,state.scale);applyTransform(false);renderAll(()=>focusCameraOn(node.x-30,node.y-45));}
+  function focus(node){node.collapsed=false;selectNode(node.id,node.topicKey);state.scale=Math.max(.8,state.scale);applyTransform(false);renderAll(()=>focusCameraOn(node.x-30,node.y-45));}
   function add(parent,kind,props={},record=true){
     if(record)pushHistory();
-    const node=createNode({type:'response',subtype:'discovery_'+kind,title:props.title||'Explorar música',topicKey:parent?.topicKey||'exploración musical',parentId:parent?.id||null,treeIndex:parent?parent.treeIndex:state.treeCount++,discoveryRoot:kind==='root'?null:(parent?(parent.discoveryRoot||parent.id):null),...props});
+    const node=createNode({type:'response',subtype:'discovery_'+kind,title:props.title||'Explorar música',topicKey:parent?.topicKey||'love shot - exo',parentId:parent?.id||null,treeIndex:parent?parent.treeIndex:state.treeCount++,discoveryRoot:kind==='root'?null:(parent?(parent.discoveryRoot||parent.id):null),...props});
     if(parent)state.edges.push({from:parent.id,to:node.id,style:'vertical'});
     focus(node);return node;
   }
+  // An arbitrary search still offers a useful set of predefined suggestions.
+  const suggestions = q => {
+    const hits = search(q);
+    return hits.length ? hits : tracks.slice(0, 7);
+  };
+  function trackFor(node) {
+    const visited = new Set();
+    while (node && !visited.has(node.id)) {
+      visited.add(node.id);
+      if (node.track) return node.track;
+      const song = node.songId && SONG_CATALOG[node.songId];
+      if (song) return find(song.title,song.author||song.artist) ||
+        tracks.find(t=>norm(t.title)===norm(song.title)) ||
+        {...tracks[0],id:'demo:'+node.songId,title:song.title,artist:song.author||song.artist||'Artista de muestra',label:'',video:''};
+      node=state.nodes.find(n=>n.id===node.parentId);
+    }
+    return null;
+  }
   function start(parentId=null,initial=null,record=true){
     const parent=state.nodes.find(n=>n.id===parentId);
-    const source=initial|| (parent?.songId?SONG_CATALOG[parent.songId]:null);
-    const song=source?(find(source.title,source.artist)||make(source.title,source.artist)):null;
+    const song=initial||trackFor(parent);
     return add(parent,'root',{title:'Descubrir canciones similares',track:song?{...song}:null,searchText:'',origin:true},record);
   }
   function fromQuery(q,parentId,record=true){
     const parent=state.nodes.find(n=>n.id===parentId);
-    const input=q.replace(/^.*?(?:similares?|parecidas?|semejantes?)\s+(?:a\s+)?/i,'').replace(/^(?:canciones?\s+)?(?:de\s+)?/i,'').trim();
-    const found=tracks.find(t=>norm(input).includes(norm(t.title))&&norm(input).includes(norm(t.artist)))||tracks.find(t=>norm(input)===norm(t.title));
-    const split=input.match(/^(.+?)\s+(?:de|[-—])\s+(.+)$/i);
-    const node=start(parentId,found||(parent?.songId?null:split?make(split[1],split[2]):null),record);if(!node.track&&input&&input!==q){node.searchText=input;renderAll();}return node;
+    const normal=norm(q);
+    const found=tracks.find(t=>normal.includes(norm(t.title))&&normal.includes(norm(t.artist)))||
+      tracks.find(t=>norm(t.title).length>=4&&normal.includes(norm(t.title)))||
+      tracks.find(t=>normal.includes(norm(t.artist))||normal.includes(norm(t.genre)));
+    const input=q.replace(/^.*?(?:similares?|parecidas?|semejantes?)\s+(?:a\s+)?/i,'').trim();
+    return start(parentId,found||trackFor(parent)||(input!==q&&input?suggestions(input)[0]:null),record);
   }
-  function isQuery(q){return /(?:canciones?|m[uú]sica|temas?)\s+(?:m[aá]s\s+)?(?:similares?|parecidas?|semejantes?)|descubrir canciones|explorar canciones/i.test(q);}
+  function isQuery(q){return /(?:canciones?|m[uú]sica|temas?)\s+(?:m[aá]s\s+)?(?:similares?|parecidas?|semejantes?)|(?:descubrir|explorar|recomendar|recomi[eé]nda\w*|buscar)\s+(?:m[aá]s\s+)?(?:canciones|m[uú]sica|temas)|(?:canciones|temas|m[uú]sica)\s+(?:con|del|de ese|de este)\s+(?:el\s+)?(?:mismo\s+)?(?:ritmo|g[eé]nero)/i.test(q);}
   const btn=(label,action,value='')=>`<button type="button" class="d-btn" data-d="${action}" data-v="${e(value)}">${e(label)}</button>`;
-  const input=(key,label,value='',placeholder='')=>`<label>${e(label)}<input data-field="${key}" value="${e(value)}" placeholder="${e(placeholder)}" autocomplete="off"></label>`;
-  const trackTitle=t=>`<strong>${e(t.title)}</strong><small>${e(t.artist||'Artista por identificar')}</small>`;
-  const facts=t=>`<dl class="d-facts">${keys.filter(k=>k!=='artist').map(k=>`<dt>${fields[k]}</dt><dd>${e(t[k]||'Por investigar')}</dd>`).join('')}</dl>`;
-  const links=(t,compare=false)=>`<div class="d-actions">${btn(compare?'Comparar grabaciones':'Escuchar grabación','listen')}${btn('YouTube','youtube')}${btn('Spotify','spotify')}</div>`;
+  const trackTitle=t=>`<strong>${e(t.title)}</strong><small>${e(t.artist)}</small>`;
+  const facts=t=>`<p class="d-factline"><b>${e(t.genre)}</b> · ${e(t.rhythm)}<br>${e(t.mood)}${t.label?' · '+e(t.label):''}</p>`;
+  const links=()=>`<div class="d-actions">${btn('▶ Escuchar canción','listen')}${btn('YouTube','youtube')}${btn('Spotify','spotify')}</div>`;
+  function comparison(origin,t){
+    return ['genre','rhythm','mood'].map(k=>{
+      const same=similar(origin,t,k);
+      return `<div class="d-comparison-row"><b>${fields[k]}</b><span>${e(origin[k]||'—')}</span><span>${e(t[k]||'—')}</span><small class="${same?'d-similar':''}">${same?'En común':'Contraste'}</small></div>`;
+    }).join('');
+  }
   function html(n){
-    const root=rootOf(n), t=n.track||root.track;let body='';
+    const root=rootOf(n),t=n.track||root.track;let body='';
     if(n.subtype==='discovery_root'){
-      body=`<p>Elige una canción que te guste. Explora las características que te interesen sin seguir un orden obligatorio.</p>${input('search','Buscar por título o artista',n.searchText,'Ej. Numb, EXO, Siddhartha')}
-      <div class="d-search-results" aria-live="polite"></div><details ${n.track?'':'open'}><summary>¿No aparece? Registrar otra canción</summary>${input('title','Título',n.track?'':n.searchText)}${input('artist','Artista')}${btn('Usar canción','custom')}</details>`;
-      if(t)body+=`<section class="d-track">${trackTitle(t)}${facts(t)}${links(t)}<details><summary>Editar características investigadas</summary>${keys.filter(k=>k!=='artist').map(k=>input(k,fields[k],t[k])).join('')}${input('video','Enlace de YouTube',t.video)}${btn('Actualizar ficha','metadata')}</details><h4>¿Qué te gustó?</h4><div class="d-actions">${keys.map(k=>btn(fields[k],'branch',k)).join('')}${btn('Colaboraciones / proyectos','branch','connections')}</div><p class="d-muted">Las características son etiquetas orientativas del catálogo de prueba, no resultados de análisis acústico.</p>${btn('Mi colección','collection')}</section>`;
+      if(t)body=`<section class="d-track">${trackTitle(t)}${facts(t)}${links()}</section>
+        <h4>Más música como esta</h4><div class="d-aspects">${keys.filter(k=>t[k]).map(k=>btn(t[k],'branch',k)).join('')}${btn('Colaboraciones y proyectos','branch','connections')}</div>
+        <div class="d-actions d-secondary">${btn('Cambiar canción','change')}${btn('Mi colección','collection')}</div>`;
+      if(!t||n.choosing)body+=`<form class="d-search"><input data-field="search" aria-label="Buscar canción o artista" placeholder="Buscar canción o artista" autocomplete="off" value="${e(n.searchText||'')}"><button type="submit" class="d-btn">Buscar</button></form><div class="d-search-results" aria-live="polite"></div>`;
     }else if(n.subtype==='discovery_branch'){
-      const k=n.criterion;const value=k==='connections'?t.artist:t[k];const found=k==='connections'?[]:candidates(t,k);
-      body=`<p>Partimos de <b>${e(t.title)}</b>. ${e(value||'Completa este dato en la ficha original o busca candidatos manualmente.')}</p>`;
-      if(k==='connections')body+=`<div class="d-list">${(relations[t.artist]||[]).map(x=>`<div class="d-item">${e(x)} ${btn('Investigar','research',x)}</div>`).join('')||'<p>No hay conexiones en el catálogo de prueba.</p>'}</div>`;
-      else body+=`<div class="d-list">${found.map(c=>`<div class="d-item">${trackTitle(c)}<small>${e(c[k])}</small>${btn('Explorar candidato','candidate',c.id)}</div>`).join('')||'<p>No hay coincidencias en el catálogo. Puedes buscar fuera o registrar un candidato.</p>'}</div>`;
-      body+=`<div class="d-actions">${btn('Buscar en YouTube','researchYT',value||query(t))}${btn('Buscar en Spotify','researchSP',value||query(t))}${btn('Investigar en web','research',value||query(t))}</div><details><summary>Añadir candidato encontrado</summary>${input('title','Título')}${input('artist','Artista')}${input('genre','Género')}${input('rhythm','Ritmo')}${input('mood','Sensación')}${input('label','Disquera')}${input('video','Enlace de YouTube (opcional)')}${btn('Crear nodo candidato','manual')}</details>${btn('Volver a la original','root')}`;
+      const k=n.criterion,value=k==='connections'?t.artist:t[k];
+      const matched=k==='connections'?tracks.filter(c=>c.id!==t.id&&c.artist===t.artist):candidates(t,k);
+      const found=matched.length?matched:tracks.filter(c=>c.id!==t.id).slice(0,4);
+      body=`<p class="d-context">Desde <b>${e(t.title)}</b> · ${e(value||t.genre)}</p>`;
+      if(k==='connections'&&relations[t.artist]?.length)body+=`<p>${e(relations[t.artist].join(' · '))}</p>`;
+      body+=`<div class="d-list">${found.map(c=>`<div class="d-item d-result"><div>${trackTitle(c)}<small>${e(k==='rhythm'?c.genre:c[k]||c.genre)} · ${e(c.rhythm)}</small></div>${btn('Explorar','candidate',c.id)}</div>`).join('')}</div>
+        <div class="d-actions d-secondary">${btn('Volver a la canción','root')}${btn('YouTube','researchYT',value||query(t))}${btn('Spotify','researchSP',value||query(t))}</div>`;
     }else if(n.subtype==='discovery_candidate'){
-      const origin=n.original||root.track;
-      body=`<div class="d-track">${trackTitle(t)}${facts(t)}${links(t,true)}</div><h4>Comparar con ${e(origin.title)}</h4><div class="d-compare">${['genre','rhythm','mood'].map(k=>`<div><b>${fields[k]}</b><span>${e(origin[k]||'Sin dato')} ↔ ${e(t[k]||'Sin dato')}</span><label><select data-field="judge-${k}"><option value="">Sin evaluar</option>${['Se parece','Es diferente','No estoy seguro'].map(v=>`<option ${n.judgment?.[k]===v?'selected':''}>${v}</option>`).join('')}</select></label></div>`).join('')}</div><label>¿Qué escuchaste?<textarea data-field="notes" rows="2" placeholder="Ej. La batería tiene una intensidad parecida…">${e(n.notes||'')}</textarea></label>${input('list','Nombre de tu lista',n.list||'Mis descubrimientos')}${btn('Guardar en colección','save')}${btn('Explorar desde esta canción','newroot')}${btn('Volver a la original','root')}`;
+      const origin=n.original||root.track||t;
+      const same=['genre','rhythm','mood'].filter(k=>similar(origin,t,k)).map(k=>fields[k].toLowerCase());
+      const saved=collection.some(x=>x.track.id===t.id);
+      body=`<div class="d-track"><small>${e(t.artist)}</small>${facts(t)}${links()}</div>
+        <section class="d-comparison"><h4>En relación con ${e(origin.title)}</h4>
+        <p>${same.length?'Comparten '+e(same.join(', '))+'.':'Ofrece un contraste de estilo y sensación.'}</p>
+        <div class="d-comparison-row d-comparison-header"><span></span><b>${e(origin.title)}</b><b>${e(t.title)}</b><span></span></div>
+        ${comparison(origin,t)}
+        <div class="d-actions">${btn('▶ Escuchar '+origin.title,'listen-original')}</div></section>
+        <div class="d-actions">${btn(saved?'✓ En mi colección':'♡ Guardar canción','save')}${btn('Descubrir desde aquí','newroot')}${btn('Mi colección','collection')}</div>
+        ${n.notes?'<p class="d-note">'+e(n.notes)+'</p>':''}
+        ${n.editingNote?`<form class="d-note-form"><textarea data-field="notes" rows="2" aria-label="Nota" placeholder="Tu impresión de la canción…">${e(n.notes||'')}</textarea><button class="d-btn" type="submit">Guardar nota</button></form>`:btn(n.notes?'Editar nota':'Añadir nota','note')}`;
     }else if(n.subtype==='discovery_collection'){
-      body=`<p>Tu colección se conserva en este navegador. Puedes agrupar tus descubrimientos por lista y exportar sus datos y enlaces.</p>${collection.length?Object.entries(collection.reduce((a,x)=>{(a[x.list]??=[]).push(x);return a;},Object.create(null))).map(([name,items])=>`<h4>${e(name)}</h4>${items.map(x=>`<div class="d-item">${trackTitle(x.track)}<small>${e(x.notes||'Sin notas')}</small>${btn('YouTube','savedYT',x.uid)}${btn('Spotify','savedSP',x.uid)}${btn('Explorar','savedRoot',x.uid)}${btn('Quitar','remove',x.uid)}</div>`).join('')}`).join(''):'<p>No has guardado canciones todavía.</p>'}<div class="d-actions">${btn('Exportar colección JSON','export')}${btn('Volver a la original','root')}</div>`;
+      body=`${collection.length?Object.entries(collection.reduce((a,x)=>{(a[x.list]??=[]).push(x);return a;},Object.create(null))).map(([name,items])=>`<h4>${e(name)}</h4>${items.map(x=>`<div class="d-item">${trackTitle(x.track)}${x.notes?'<small>'+e(x.notes)+'</small>':''}<div class="d-actions">${btn('▶ Escuchar','savedListen',x.uid)}${btn('YouTube','savedYT',x.uid)}${btn('Spotify','savedSP',x.uid)}${btn('Explorar','savedRoot',x.uid)}${btn('Quitar','remove',x.uid)}</div></div>`).join('')}`).join(''):'<p>Aún no hay canciones guardadas.</p>'}<div class="d-actions">${btn('Exportar colección JSON','export')}${btn('Volver','root')}</div>`;
     }
-    return `<div class="node-header"><div><div class="d-kicker">EXPLORACIÓN MUSICAL · TAREA 2</div><h3 class="node-title">${e(n.title)}</h3></div><div class="node-controls"><button type="button" class="mini-btn" onclick="toggleCollapseNode('${n.id}')">${n.collapsed?'↗':'−'}</button></div></div><div class="node-body d-body">${body}</div>`;
+    return `<div class="node-header"><h3 class="node-title">${e(n.title)}</h3><div class="node-controls"><button type="button" class="mini-btn" onclick="toggleCollapseNode('${n.id}')">${n.collapsed?'↗':'−'}</button></div></div><div class="node-body d-body">${body}</div>`;
+  }
+  // Reuse normal lyric nodes, audio engine and verse highlighting.
+  function listen(parent,track,autoplay=true){
+    if(!track)return;
+    const songId=resolveSong(track.title,track.artist||'');
+    let node=state.nodes.find(x=>x.parentId===parent.id&&x.subtype==='song_lyrics'&&x.songId===songId);
+    if(!node){
+      pushHistory();
+      node=createNode({type:'response',subtype:'song_lyrics',songId,topicKey:parent.topicKey,treeIndex:parent.treeIndex,parentId:parent.id,title:track.title,selectedVerse:-1,track:{...track}});
+      state.edges.push({from:parent.id,to:node.id,style:'vertical'});
+    }
+    node.collapsed=false;node.queryFlipped=false;
+    focus(node);
+    if(autoplay){
+      if(songPlayer.nodeId!==node.id||!songPlayer.started)startSong(node.id);
+      else if(!songPlayer.playing)toggleSong(node.id);
+    }
+    return node;
   }
   function bind(el,n){
     const box=el.querySelector('.d-body');if(!box)return;const root=rootOf(n),t=n.track||root.track;
-    const val=k=>box.querySelector(`[data-field="${k}"]`)?.value.trim()||'';
     box.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)ev.stopPropagation();},{passive:true});
-    box.addEventListener('toggle',()=>requestAnimationFrame(()=>{reflowLayout();renderConnections();renderMinimap();}),true);
-    box.addEventListener('mousedown',ev=>{if(ev.target.closest('input,select,textarea,summary,button,a'))ev.stopPropagation();});
-    box.addEventListener('keydown',ev=>{if(ev.target.closest('input,select,textarea,button,summary'))ev.stopPropagation();});
-    box.addEventListener('click',ev=>{if(ev.target.closest('input,select,textarea,summary,a,label'))ev.stopPropagation();});
-    const sr=box.querySelector('.d-search-results');
-    function results(){if(sr)sr.innerHTML=search(n.searchText||'').slice(0,7).map(x=>btn(`${x.title} · ${x.artist}`,'choose',x.id)).join('')||'<p>Sin coincidencias. Registra la canción debajo.</p>';}
-    if(sr){results();box.querySelector('[data-field="search"]').addEventListener('input',ev=>{n.searchText=ev.target.value;results();});}
-    box.addEventListener('input',ev=>{const k=ev.target.dataset.field;if(k==='notes')n.notes=ev.target.value;if(k==='list')n.list=ev.target.value;if(k?.startsWith('judge-')){n.judgment??={};n.judgment[k.slice(6)]=ev.target.value;}});
-    const readTrack=()=>{const title=val('title'),artist=val('artist');if(!title||!artist){showToast('Escribe título y artista');return null;}const song={...(find(title,artist)||make(title,artist))};for(const k of ['genre','rhythm','mood','label'])if(val(k))song[k]=val(k);if(val('video')){song.video=videoId(val('video'));if(!song.video){showToast('Enlace de YouTube no válido');return null;}}return song;};
-    function setOriginal(song){if(!song)return; if(n.track&&n.track.id!==song.id&&state.nodes.some(x=>x.discoveryRoot===n.id)){add(n,'root',{title:'Nueva canción de referencia',track:song,origin:true,searchText:'',discoveryRoot:null});return;}pushHistory();n.track={...song};focus(n);}
-    box.addEventListener('click',ev=>{const b=ev.target.closest('button[data-d]');if(!b||state.tool)return;ev.stopPropagation();const v=b.dataset.v;switch(b.dataset.d){
-      case 'choose':setOriginal(tracks.find(x=>x.id===v));break;
-      case 'custom':setOriginal(readTrack());break;
-      case 'metadata':{const raw=val('video'),id=videoId(raw);if(raw&&!id)return showToast('Enlace de YouTube no válido');pushHistory();for(const k of ['genre','rhythm','mood','label'])n.track[k]=val(k);n.track.video=id;focus(n);break;}
-      case 'branch':{const existing=state.nodes.find(x=>x.parentId===n.id&&x.criterion===v&&JSON.stringify(x.track)===JSON.stringify(t));if(existing)focus(existing);else add(n,'branch',{title:v==='connections'?'Conexiones musicales':'Explorar por '+fields[v].toLowerCase(),criterion:v,track:{...t}});break;}
-      case 'candidate':case 'manual':{const song=b.dataset.d==='candidate'?tracks.find(x=>x.id===v):readTrack();if(!song)return;const old=state.nodes.find(x=>x.parentId===n.id&&x.track?.id===song.id&&x.subtype==='discovery_candidate');if(old)focus(old);else add(n,'candidate',{title:song.title,track:{...song},original:{...t},judgment:{},notes:''});break;}
-      case 'listen':player(t,n.subtype==='discovery_candidate'?n.original:null);break;
-      case 'youtube':open(youtube(query(t)));break;case 'spotify':open(spotify(query(t)));break;
-      case 'research':open(web(v));break;case 'researchYT':open(youtube(v));break;case 'researchSP':open(spotify(v));break;
-      case 'root':focus(root);break;
-      case 'collection':{const old=state.nodes.find(x=>x.parentId===n.id&&x.subtype==='discovery_collection');if(old)focus(old);else add(n,'collection',{title:'Mi colección musical'});break;}
-      case 'newroot':add(n,'root',{title:'Descubrir canciones desde '+t.title,track:{...t},origin:true,discoveryRoot:null});break;
-      case 'save':{const list=val('list')||'Mis descubrimientos',uid=list+'|'+t.id;const item={uid,list,track:{...t},original:n.original,judgment:n.judgment||{},notes:val('notes'),youtube:youtube(query(t)),spotify:spotify(query(t))};collection=collection.filter(x=>x.uid!==uid);collection.push(item);const persisted=store();renderAll();showToast(persisted?'Canción guardada en '+list:'Canción guardada durante esta sesión');break;}
-      case 'export':download('coleccion-musical.json',collection);break;
-      case 'remove':collection=collection.filter(x=>x.uid!==v);store();focus(n);break;
-      case 'savedYT':case 'savedSP':case 'savedRoot':{const item=collection.find(x=>x.uid===v);if(!item)return;if(b.dataset.d==='savedRoot')add(n,'root',{title:'Descubrir canciones desde '+item.track.title,track:{...item.track},origin:true,discoveryRoot:null});else open((b.dataset.d==='savedYT'?youtube:spotify)(query(item.track)));break;}
-    }});
+    const sr=box.querySelector('.d-search-results'),searchForm=box.querySelector('.d-search');
+    const setOriginal=song=>{
+      if(!song)return;
+      if(n.track&&n.track.id!==song.id&&state.nodes.some(x=>x.parentId===n.id)){
+        add(n,'root',{title:'Descubrir canciones similares',track:{...song},origin:true,searchText:'',discoveryRoot:null});return;
+      }
+      pushHistory();n.track={...song};n.choosing=false;n.searchText='';focus(n);
+    };
+    if(sr){
+      const input=searchForm.querySelector('input');
+      const results=()=>{sr.innerHTML=suggestions(input.value).slice(0,7).map(x=>`<div class="d-result d-item"><div>${trackTitle(x)}</div>${btn('Elegir','choose',x.id)}</div>`).join('');};
+      results();
+      input.addEventListener('input',()=>{n.searchText=input.value;results();});
+      searchForm.addEventListener('submit',ev=>{ev.preventDefault();ev.stopPropagation();if(!state.tool)setOriginal(suggestions(input.value)[0]);});
+    }
+    const noteForm=box.querySelector('.d-note-form');
+    if(noteForm){
+      const ta=noteForm.querySelector('textarea');
+      ta.addEventListener('input',()=>{n.noteDraft=ta.value;});
+      if(n.noteDraft!==undefined)ta.value=n.noteDraft;
+      noteForm.addEventListener('submit',ev=>{
+        ev.preventDefault();ev.stopPropagation();if(state.tool)return;
+        pushHistory();n.notes=ta.value.trim();n.editingNote=false;delete n.noteDraft;
+        const item=collection.find(x=>x.track.id===t.id);if(item){item.notes=n.notes;store();}
+        focus(n);
+      });
+    }
+    box.addEventListener('click',ev=>{
+      const b=ev.target.closest('button[data-d]');if(!b||state.tool)return;ev.stopPropagation();const v=b.dataset.v;
+      switch(b.dataset.d){
+        case 'choose':setOriginal(tracks.find(x=>x.id===v));break;
+        case 'change':n.choosing=!n.choosing;focus(n);break;
+        case 'branch':{const existing=state.nodes.find(x=>x.parentId===n.id&&x.criterion===v&&x.track?.id===t.id);if(existing)focus(existing);else add(n,'branch',{title:v==='connections'?'Conexiones musicales':t[v],criterion:v,track:{...t}});break;}
+        case 'candidate':{const song=tracks.find(x=>x.id===v);if(!song)return;const old=state.nodes.find(x=>x.parentId===n.id&&x.track?.id===song.id&&x.subtype==='discovery_candidate');if(old)focus(old);else add(n,'candidate',{title:song.title,track:{...song},original:{...t},notes:''});break;}
+        case 'listen':listen(n,t);break;
+        case 'listen-original':listen(n,n.original||root.track);break;
+        case 'youtube':open(youtube(query(t)));break;case 'spotify':open(spotify(query(t)));break;
+        case 'researchYT':open(youtube(v));break;case 'researchSP':open(spotify(v));break;
+        case 'root':focus(root);break;
+        case 'collection':{const old=state.nodes.find(x=>x.parentId===n.id&&x.subtype==='discovery_collection');if(old)focus(old);else add(n,'collection',{title:'Mi colección musical'});break;}
+        case 'newroot':start(n.id,t);break;
+        case 'note':n.editingNote=!n.editingNote;focus(n);break;
+        case 'save':{
+          if(collection.some(x=>x.track.id===t.id)){showToast('La canción ya está en tu colección');break;}
+          const list='Mis descubrimientos',uid=list+'|'+t.id;
+          collection.push({uid,list,track:{...t},original:n.original,notes:n.notes||'',youtube:youtube(query(t)),spotify:spotify(query(t))});
+          const persisted=store();renderAll();showToast(persisted?'Canción guardada':'Canción guardada durante esta sesión');break;
+        }
+        case 'export':download('coleccion-musical.json',collection);break;
+        case 'remove':collection=collection.filter(x=>x.uid!==v);store();focus(n);break;
+        case 'savedYT':case 'savedSP':case 'savedRoot':case 'savedListen':{
+          const item=collection.find(x=>x.uid===v);if(!item)return;
+          if(b.dataset.d==='savedRoot')start(n.id,item.track);
+          else if(b.dataset.d==='savedListen')listen(n,item.track);
+          else open((b.dataset.d==='savedYT'?youtube:spotify)(query(item.track)));break;
+        }
+      }
+    });
   }
-  function player(candidate,original){
-    const d=document.createElement('dialog');d.className='discovery-player';const list=original?[original,candidate]:[candidate];let active=0;
-    d.innerHTML=`<header><h2>${original?'Comparar grabaciones':'Escuchar canción'}</h2><button type="button" data-close> Cerrar × </button></header><p>Escucha, pausa o adelanta la grabación con sus controles. Alterna canciones para comparar ritmo y sensación. Si el video no permite incrustación, abre el recurso original.</p><div class="d-actions">${list.map((t,i)=>`<button type="button" class="d-btn" data-slot="${i}">${e(t.title)}</button>`).join('')}</div><div class="d-player-content"></div>`;
-    const panel=d.querySelector('.d-player-content');
-    function render(){const t=list[active];d.querySelectorAll('[data-slot]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));panel.innerHTML=`<h3>${e(query(t))}</h3><div class="d-player-video"></div><div class="d-actions">${btn('Buscar en YouTube','yt')}${btn('Abrir Spotify','sp')}</div>${input('embed','Pegar enlace de video de YouTube',t.video)}${btn('Cargar video','load')}<small>Al alternar, se detiene el video anterior. La plataforma puede exigir conexión o restringir la reproducción.</small>`;if(t.video)embed(t.video);}
-    function embed(id){const area=panel.querySelector('.d-player-video');area.replaceChildren();const frame=document.createElement('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+id;frame.title='Grabación de '+list[active].title;frame.allow='encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';area.append(frame);}
-    d.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.hasAttribute('data-close'))d.close();if(b.hasAttribute('data-slot')){active=Number(b.dataset.slot);render();}if(b.dataset.d==='yt')open(youtube(query(list[active])));if(b.dataset.d==='sp')open(spotify(query(list[active])));if(b.dataset.d==='load'){const id=videoId(panel.querySelector('[data-field="embed"]').value);if(id)embed(id);else showToast('Enlace de YouTube no válido');}});
-    d.addEventListener('close',()=>d.remove());document.body.append(d);stopSong();render();d.showModal();
-  }
-  return {html,bind,start,fromQuery,isQuery,search,candidates,videoId,find};
+  return {html,bind,start,fromQuery,isQuery,search,candidates,videoId,find,suggestions,trackFor,listen,comparison};
 })();
