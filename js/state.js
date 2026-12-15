@@ -199,6 +199,8 @@ function pushHistory(snap) {
   updateHistoryButtons();
 }
 function restoreSnapshot(snap) {
+  const restored=snap.nodes.find(n=>n.id===songPlayer.nodeId);
+  if(songPlayer.nodeId&&(!restored||restored.songId!==songPlayer.songId||restored.subtype!=='song_lyrics'))stopSong();
   state.nodes = snap.nodes;
   state.edges = snap.edges;
   state.treeCount = snap.treeCount;
@@ -287,4 +289,5 @@ function addNote(pos) {
   selectNode(note.id);
   renderAll(() => focusNote(note.id));
 }
+
 

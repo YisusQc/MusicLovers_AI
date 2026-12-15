@@ -1,21 +1,6 @@
 /* ==========================================================================
    3. CREACIÓN DE NODOS CON JERARQUÍA EXPLÍCITA (parentId, treeIndex)
    ========================================================================== */
-const QUERY_SUGGESTIONS = [
-  { label: 'Significado de Amazing Grace', query: 'Quiero comprender el significado de Amazing Grace' },
-  { label: 'Love Shot — EXO', query: 'Quiero comprender el significado de Love Shot de EXO' },
-  { label: 'Numb — Linkin Park', query: 'Quiero comprender el significado de Numb de Linkin Park' },
-  { label: 'Historia de Linkin Park', query: 'Quiero saber la historia de Linkin Park' },
-  { label: 'Historia de Evanescence', query: 'Quiero saber la historia de Evanescence' },
-  { label: 'Historia de Paramore', query: 'Quiero saber la historia de Paramore' }
-];
-const SONG_FOLLOWUP_SUGGESTIONS = [
-  '¿Qué significa el estribillo?',
-  'Buscar el contexto de la canción',
-  'Analizar sus metáforas',
-  'Comparar interpretaciones'
-];
-
 // Devuelve siempre datos válidos para un tema (evita errores que vaciaban el lienzo).
 function getTopic(key) {
   if (ARTIST_DB[key]) return ARTIST_DB[key];
@@ -33,16 +18,6 @@ function getTopic(key) {
 
 function isSongNode(n) {
   return !!n && (n.topicKey === SONG_TOPIC_KEY || /^(song_|discovery_)/.test(String(n.subtype || '')));
-}
-
-function suggestionsFor(composer) {
-  if (!composer.parentId) return QUERY_SUGGESTIONS;
-  const parent = state.nodes.find(n => n.id === composer.parentId);
-  if (!parent) return QUERY_SUGGESTIONS;
-  if (isSongNode(parent)) return SONG_FOLLOWUP_SUGGESTIONS.map(q => ({ label: q, query: q }));
-  const key = parent.topicKey || state.activeTopicKey;
-  if (!key) return QUERY_SUGGESTIONS;
-  return getTopic(key).followups.map(q => ({ label: q, query: q }));
 }
 
 function buildSongQueryGuide(q) {
@@ -72,106 +47,11 @@ function openQueryComposer(parentId = null) {
 }
 
 function submitNodeQuery(composerId, rawQuery) {
-  const query = rawQuery.trim();
-  if (!query) { showToast('Escribe una consulta antes de continuar'); return; }
-  const composer = state.nodes.find(n => n.id === composerId && n.type === 'composer');
-  if (!composer) return;
-  const parentId = composer.parentId || null;
-  pushHistory();
-  state.nodes = state.nodes.filter(n => n.id !== composerId);
-  state.edges = state.edges.filter(e => e.from !== composerId && e.to !== composerId);
-  state.selectedNodeId = parentId;
-  handleUserQuery(query, parentId);
+  const composer=state.nodes.find(n=>n.id===composerId&&n.type==='composer');
+  if(composer)return submitMusicalQuery(rawQuery,composer.parentId,composerId);
 }
-
-function handleUserQuery(rawQuery, forcedParentId = null) {
-  const query = rawQuery.trim();
-  if (!query) return;
-  document.getElementById('bottomDock').style.display = 'none';
-  document.getElementById('minimapPanel').style.display = 'flex';
-
-  const songInfo = parseSongQuery(query);
-  const detectedKey = songInfo ? null : detectArtist(query);
-  const forcedParent = forcedParentId ? state.nodes.find(n => n.id === forcedParentId) : null;
-  const isNewTopic = !forcedParent && (songInfo || (detectedKey && detectedKey !== state.activeTopicKey));
-  const selectedIsFree = !forcedParent && !!(state.nodes.find(n => n.id === state.selectedNodeId) || {}).free;
-  // Con un padre explícito (botón "+" o sugerencias) la consulta siempre se conecta a él.
-  const createIndependentTree = !forcedParent && (state.nodes.length === 0 || isNewTopic || state.detachedNextQuery || selectedIsFree || !state.selectedNodeId);
-
-  pushHistory();
-
-  if (createIndependentTree) {
-    state.detachedNextQuery = false;
-    const topicKey = songInfo ? SONG_TOPIC_KEY : (detectedKey || buildCustomArtistEntry(query));
-    state.activeTopicKey = topicKey;
-    const treeIndex = state.treeCount;
-    state.treeCount += 1;
-    const rootProps = songInfo
-      ? { subtype: 'song_lyrics', songId: songInfo.key, selectedVerse: -1, title: songInfo.title + (songInfo.artist ? ' — ' + songInfo.artist : '') }
-      : { subtype: 'history', title: getTopic(topicKey).title };
-
-    const responseNode = createNode({
-      type: 'response',
-      topicKey,
-      treeIndex,
-      parentId: null,
-      isLateral: false,
-      branchOffsetIndex: 0,
-      queryTitle: query,
-      ...rootProps
-    });
-    selectNode(responseNode.id, topicKey);
-    renderAll(() => focusCameraOn(responseNode.x - 40, 0));
-
-    if (state.treeCount > 1) {
-      showToast(`Nuevo tema detectado: árbol creado para ${songInfo ? songInfo.title : getTopic(topicKey).topic}`);
-    }
-  } else {
-    // RAMIFICAR DENTRO DEL ÁRBOL ACTIVO
-    const parentNode = forcedParent || state.nodes.find(n => n.id === state.selectedNodeId);
-    if (!parentNode) { state.detachedNextQuery = true; handleUserQuery(query); return; }
-    const parentIsSong = isSongNode(parentNode);
-    const topicKey = parentNode.topicKey || state.activeTopicKey || 'linkin park';
-    const treeIndex = parentNode.treeIndex;
-    state.activeTopicKey = topicKey;
-
-    // Minimizar el nodo padre para enfocar la lectura (salvo canciones: sus versos deben seguir visibles)
-    if (parentNode.type === 'response' && !parentIsSong) {
-      parentNode.collapsed = true;
-    }
-
-    const qLower = query.toLowerCase();
-    let targetFocusNode;
-    if (parentIsSong) {
-      targetFocusNode = createNode({ type: 'response', subtype: 'song_detail', topicKey: SONG_TOPIC_KEY, treeIndex,
-        parentId: parentNode.id, isLateral: false, branchOffsetIndex: 0,
-        queryTitle: query, title: 'Sobre la canción', songId: parentNode.songId, track: typeof Discovery !== 'undefined' ? Discovery.trackFor(parentNode) : null, detailText: buildTextAnswer({quote: query, songId: parentNode.songId, track: typeof Discovery !== 'undefined' ? Discovery.trackFor(parentNode) : null}, query) });
-      state.edges.push({ from: parentNode.id, to: targetFocusNode.id, style: 'vertical' });
-    } else if (qLower.includes('integrante') || qLower.includes('miembro')) {
-      // Para resultados múltiples se conserva una tarjeta de consulta-resumen.
-      const promptNode = createNode({ type: 'response', topicKey, subtype: 'history', treeIndex,
-        parentId: parentNode.id, queryTitle: query, title: 'Integrantes', isLateral: false, branchOffsetIndex: 0 });
-      state.edges.push({ from: parentNode.id, to: promptNode.id, style: 'vertical' });
-      const members = getTopic(topicKey).members || [];
-      members.forEach((m, idx) => {
-        const mNode = createNode({ type: 'member', topicKey, memberData: m, treeIndex,
-          parentId: promptNode.id, isLateral: false, branchOffsetIndex: idx - 1, title: m.name });
-        state.edges.push({ from: promptNode.id, to: mNode.id, style: 'vertical' });
-        if (idx === 1) targetFocusNode = mNode;
-      });
-      targetFocusNode = targetFocusNode || promptNode;
-    } else {
-      const subtype = qLower.includes('álbum') || qLower.includes('disco') ? 'albums'
-        : qLower.includes('actual') ? 'current' : 'top';
-      targetFocusNode = createNode({ type: 'response', topicKey, subtype, treeIndex,
-        parentId: parentNode.id, isLateral: false, branchOffsetIndex: 0,
-        queryTitle: query, title: query });
-      state.edges.push({ from: parentNode.id, to: targetFocusNode.id, style: 'vertical' });
-    }
-    state.selectedNodeId = parentNode.id;
-    state.detachedNextQuery = false;
-    renderAll(() => focusCameraOn(targetFocusNode.x - 80, targetFocusNode.y - 70));
-  }
+function handleUserQuery(rawQuery, forcedParentId=null) {
+  return submitMusicalQuery(rawQuery,forcedParentId);
 }
 
 function buildCustomArtistEntry(query) {
@@ -458,8 +338,8 @@ function changeSong(nodeId, rawTitle, rawArtist) {
   const oldEl = document.getElementById(nodeId);
   const oldInner = oldEl ? oldEl.innerHTML : '';
   pushHistory();
-  if (songPlayer.nodeId === nodeId) stopSong();
   const rm = collectDescendants(nodeId);
+  if (songPlayer.nodeId === nodeId || rm.has(songPlayer.nodeId)) stopSong();
   if (rm.size) {
     state.nodes = state.nodes.filter(n => !rm.has(n.id));
     state.edges = state.edges.filter(e => !rm.has(e.from) && !rm.has(e.to));

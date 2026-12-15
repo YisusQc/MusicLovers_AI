@@ -12,7 +12,7 @@ function buildResponseNodeHTML(node) {
       : `<div class="lyric-paste"><div class="lyric-options-title">Letra</div><textarea class="lyric-paste-input" rows="5" placeholder="Pega aquí la letra…" aria-label="Pegar la letra"></textarea><div class="composer-actions"><button type="button" class="composer-submit" data-save-lyrics>Usar esta letra</button></div></div>`;
     const editHTML = node.songEditing ? `<div class="song-edit"><div class="song-edit-grid"><label>Título<input class="song-edit-title" type="text" autocomplete="off" placeholder="Título de la canción"></label><label>Autor / artista<input class="song-edit-artist" type="text" autocomplete="off" placeholder="Ej. EXO, Linkin Park…"></label></div><div class="song-edit-actions"><button type="button" class="song-edit-cancel" data-song-cancel>Cancelar</button><button type="button" class="composer-submit" data-song-apply>Mostrar esta canción</button></div></div>` : '';
     return `
-      <div class="node-header"><div><h3 class="node-title"><span class="entity-link" data-entity="song" title="Ver información de la canción">${escapeHtml(song.title)}</span></h3><div class="caption">${songCaptionHTML(song)}</div></div><div class="node-controls"><button type="button" class="mini-btn" data-edit-song title="Cambiar el título o el autor de la canción">${node.songEditing ? '✕ Cerrar edición' : '✎ Cambiar canción'}</button><button type="button" class="mini-btn" onclick="toggleCollapseNode('${node.id}')">${node.collapsed ? '↗' : '−'}</button></div></div>
+      <div class="node-header"><div><h3 class="node-title">${escapeHtml(song.title)}</h3><div class="caption">${songCaptionHTML(song)}</div></div><div class="node-controls"><button type="button" class="mini-btn" data-edit-song title="Cambiar el título o el autor de la canción">${node.songEditing ? '✕ Cerrar edición' : '✎ Cambiar canción'}</button><button type="button" class="mini-btn" onclick="toggleCollapseNode('${node.id}')">${node.collapsed ? '↗' : '−'}</button></div></div>
       <div class="node-body">
         ${editHTML}
         ${playerHTML}
@@ -22,15 +22,11 @@ function buildResponseNodeHTML(node) {
   if (node.subtype === 'song_fragment') {
     const thread = (node.thread || []).length
       ? `<div class="frag-thread">${node.thread.map(t => `<div class="frag-q">${escapeHtml(t.q)}</div><div class="frag-a">${escapeHtml(t.a)}</div>`).join('')}</div>` : '';
-    const quick = node.selectionKind === 'text'
-      ? ['¿Qué significa?', '¿Cómo influye en la música?', '¿Puedes darme un ejemplo?']
-      : ['¿Qué significa?', '¿Cuál es su contexto?', '¿Hay metáforas aquí?', '¿Cómo lo interpretan otras personas?'];
     return `
       <div class="node-header"><h3 class="node-title">${node.selectionKind === 'text' ? 'Sobre el fragmento' : 'Fragmento de la letra'}</h3><div class="node-controls"><button type="button" class="mini-btn" onclick="toggleCollapseNode('${node.id}')">${node.collapsed ? '↗' : '−'}</button></div></div>
       <div class="node-body">
         <blockquote class="frag-quote">${escapeHtml(node.quote || '')}</blockquote>
         ${thread}
-        <div class="frag-quick">${quick.map(q => `<button type="button" class="frag-chip" data-frag-q="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('')}</div>
         <div class="frag-ask"><textarea class="frag-input" rows="2" placeholder="Pregunta sobre este fragmento…" aria-label="Pregunta sobre el fragmento"></textarea><button type="button" data-frag-send>Preguntar</button></div>
       </div>
       <div class="node-title note-title-far">${escapeHtml(node.title || 'Fragmento')}</div>`;
@@ -39,14 +35,12 @@ function buildResponseNodeHTML(node) {
     const info = entityInfo(node);
     const thread = (node.thread || []).length
       ? `<div class="frag-thread">${node.thread.map(t => `<div class="frag-q">${escapeHtml(t.q)}</div><div class="frag-a">${escapeHtml(t.a)}</div>`).join('')}</div>` : '';
-    const quick = entityQuickQuestions(node);
     return `
       <div class="node-header"><div><h3 class="node-title">${escapeHtml(node.entityName)}</h3><div class="caption">${node.entityKind === 'artist' ? 'Artista' : 'Canción'}</div></div><div class="node-controls"><button type="button" class="mini-btn" onclick="toggleCollapseNode('${node.id}')">${node.collapsed ? '↗' : '−'}</button></div></div>
       <div class="node-body">
         <p class="entity-summary">${escapeHtml(info.summary)}</p>
         ${info.facts.length ? `<dl class="entity-facts">${info.facts.map(f => `<dt>${escapeHtml(f[0])}</dt><dd>${escapeHtml(f[1])}</dd>`).join('')}</dl>` : ''}
         ${thread}
-        <div class="frag-quick">${quick.map(q => `<button type="button" class="frag-chip" data-frag-q="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('')}</div>
         <div class="frag-ask"><textarea class="frag-input" rows="2" placeholder="Pregunta sobre ${escapeHtml(node.entityName)}…" aria-label="Pregunta"></textarea><button type="button" data-frag-send>Preguntar</button></div>
       </div>
       <div class="node-title note-title-far">${escapeHtml(node.entityName)}</div>`;
@@ -61,7 +55,7 @@ function buildResponseNodeHTML(node) {
       </div>
       <div class="node-body">
 
-        <div class="song-actions">${task.actions.map(action => `<button type="button" class="song-action-chip" data-question="${escapeHtml(action)}">${escapeHtml(action)}</button>`).join('')}</div>
+        <p class="body-text">La música, la letra y su contexto permiten estudiar una canción desde diferentes perspectivas.</p>
       </div>`;
   }
   if (node.subtype === 'song_detail') {
@@ -104,9 +98,7 @@ function buildResponseNodeHTML(node) {
             <th class="col-hide-low">Álbum (Año)</th>
             <th class="col-hide-mid">
               Reproducciones en
-              <span class="keyword-trigger" onclick="spawnContextNode('${node.id}', 'Spotify')" title="Haz clic para ver qué es Spotify">
-                Spotify
-              </span>
+              Spotify
             </th>
           </tr>
         </thead>
@@ -122,12 +114,12 @@ function buildResponseNodeHTML(node) {
         </tbody>
       </table>
     `;
+  } else if (node.subtype === 'members') {
+    bodyHTML = `<div class="d-list">${(data.members||[]).map(m=>`<div class="d-item"><strong>${escapeHtml(m.name)}</strong><p>${escapeHtml(m.role)}</p></div>`).join('') || '<p>Información de muestra no disponible.</p>'}</div>`;
   } else if (node.subtype === 'albums') {
     bodyHTML = `
       <ul class="bullet-list" style="padding-left: 18px; display: flex; flex-direction: column; gap: 8px; text-align: left; font-size: 13px; color: var(--ink-secondary);">
-        <li><strong>Álbum debut esencial:</strong> Marcó el sonido característico de ${data.topic} con producción de alto impacto.</li>
-        <li><strong>Segundo álbum de estudio:</strong> Consolidó su gira internacional y amplió su paleta sonora.</li>
-        <li><strong>Edición conmemorativa:</strong> Incluye maquetas inéditas y grabaciones en directo.</li>
+        ${[...new Set((data.topSongs||[]).map(row=>row.album).filter(Boolean))].map(album=>`<li><strong>${escapeHtml(album)}</strong></li>`).join('') || '<li>Álbum de debut · Edición de muestra</li>'}
       </ul>
     `;
   } else {
@@ -135,16 +127,6 @@ function buildResponseNodeHTML(node) {
       <p class="body-text">En su etapa reciente, <strong>${data.topic}</strong> mantiene actividad en festivales internacionales, reediciones remasterizadas y nuevas composiciones que conectan con distintas generaciones.</p>
     `;
   }
-
-  const chipsHTML = `
-    <div class="followup-row">
-      ${data.followups.map(f => `
-        <button type="button" class="followup-chip" onclick="handleUserQuery('${f.replace(/'/g, "\\'")}', '${node.id}')">
-          ${f}
-        </button>
-      `).join('')}
-    </div>
-  `;
 
   return `
     <div class="node-header">
@@ -157,7 +139,6 @@ function buildResponseNodeHTML(node) {
     </div>
     <div class="node-body">
       ${bodyHTML}
-      ${chipsHTML}
     </div>
   `;
 }

@@ -136,35 +136,39 @@ function renderAll(onComplete = null) {
       e.stopPropagation();
     });
 
-    if (node.type === 'composer') {
-      const suggestions = suggestionsFor(node);
+    if (node.queryFlipped && canEditOrigin(node)) {
+      el.classList.add('query-flipped');
+      const count=node.type==='relation'?0:collectDescendants(node.id).size;
+      const label=node.type==='relation'?'Editar relación':'Editar consulta';
+      el.innerHTML=`<div class="node-header"><h3 class="node-title">${label}</h3><div class="node-controls"></div></div>
+        <form class="query-edit-face"><textarea class="query-edit-input" aria-label="${label}" rows="4"></textarea>
+        ${count?`<p class="query-edit-warning">Se retirarán ${count} nodos dependientes. Podrás recuperarlos con Deshacer.</p>`:''}
+        <div class="query-edit-actions"><button type="button" class="mini-btn query-cancel-btn">Cancelar</button><button type="submit" class="query-save-btn">${node.type==='relation'?'Guardar':'Regenerar'}</button></div></form>`;
+      const form=el.querySelector('.query-edit-face'),ta=el.querySelector('.query-edit-input');
+      ta.value=node.queryEditDraft??originText(node);
+      ta.addEventListener('input',()=>{node.queryEditDraft=ta.value;});
+      ta.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeOriginEditor(node.id);}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
+      form.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();regenerateOrigin(node.id,ta.value);});
+      el.querySelector('.query-cancel-btn').addEventListener('click',e=>{e.stopPropagation();closeOriginEditor(node.id);});
+    } else if (node.type === 'composer') {
       const isRootComposer = !node.parentId;
       el.innerHTML = `
         <div class="composer-label">＋ ${isRootComposer ? 'Nueva consulta' : 'Nueva consulta conectada'}</div>
         <form class="composer-form">
           <textarea class="composer-input" rows="3" placeholder="Escribe tu consulta…" aria-label="Escribe tu consulta"></textarea>
-          <div class="composer-suggestions">${suggestions.map((sg, i) => `<button type="button" class="suggest-chip" data-i="${i}">${escapeHtml(sg.label)}</button>`).join('')}</div>
-          <div class="composer-actions"><button class="composer-submit" type="submit">Generar nodo →</button></div>
+          <div class="composer-actions"><button class="composer-submit" type="submit">Enviar →</button></div>
         </form>
       `;
       const form = el.querySelector('.composer-form');
       const input = el.querySelector('.composer-input');
       input.value = node.draft || '';
       input.addEventListener('input', () => { node.draft = input.value; });
-      el.querySelectorAll('.suggest-chip').forEach(chip => {
-        chip.addEventListener('click', event => {
-          event.stopPropagation();
-          const sg = suggestions[Number(chip.dataset.i)];
-          if (!sg) return;
-          input.value = sg.query; node.draft = sg.query; input.focus();
-        });
-      });
       form.addEventListener('submit', event => {
         event.preventDefault(); event.stopPropagation();
         submitNodeQuery(node.id, input.value);
       });
       input.addEventListener('keydown', event => {
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        if (event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault(); form.requestSubmit();
         }
         event.stopPropagation();
@@ -180,20 +184,7 @@ function renderAll(onComplete = null) {
         </div>
       `;
     } else if (node.type === 'response') {
-      if (node.queryFlipped && node.queryTitle) {
-        el.classList.add('query-flipped');
-        el.innerHTML = `<div class="node-header"><h3 class="node-title">Editar consulta</h3><div class="node-controls"><button type="button" class="eye-btn active" data-eye-flip title="Volver a la respuesta">◉</button><button type="button" class="mini-btn" onclick="toggleCollapseNode('${node.id}')">${node.collapsed?'↗':'−'}</button></div></div><div class="query-edit-face"><textarea class="query-edit-input" aria-label="Editar consulta">${escapeHtml(node.queryTitle)}</textarea><div class="query-edit-actions"><button type="button" class="query-save-btn">Guardar consulta</button></div></div>`;
-        const ta = el.querySelector('.query-edit-input');
-        ta.addEventListener('keydown', e => e.stopPropagation());
-        el.querySelector('.query-save-btn').addEventListener('click', e => { e.stopPropagation(); const value=ta.value.trim(); if(!value)return showToast('La consulta no puede estar vacía'); pushHistory(); node.queryTitle=value; node.queryFlipped=false; renderAll(); showToast('Consulta actualizada'); });
-      } else {
-        el.innerHTML = buildResponseNodeHTML(node);
-        if (node.queryTitle) {
-          const q = document.createElement('div'); q.className='combined-query-title';
-          q.innerHTML = `<span>CONSULTA</span><strong>${escapeHtml(node.queryTitle)}</strong>`;
-          el.insertBefore(q, el.firstChild);
-        }
-      }
+      el.innerHTML = buildResponseNodeHTML(node);
     } else if (node.type === 'context') {
       el.innerHTML = buildContextNodeHTML(node);
     } else if (node.type === 'member') {
@@ -216,7 +207,12 @@ function renderAll(onComplete = null) {
       ta.addEventListener('change', () => { if (editSnap) { pushHistory(editSnap); editSnap = null; } });
       ta.addEventListener('keydown', e => e.stopPropagation());
     }
-    if (['response', 'context', 'member', 'prompt'].includes(node.type)) {
+    if (!node.queryFlipped && node.queryTitle && ['response','member','context'].includes(node.type)) {
+      const q=document.createElement('div');q.className='combined-query-title';
+      q.innerHTML=`<span>CONSULTA</span><strong>${escapeHtml(node.queryTitle)}</strong>`;
+      el.insertBefore(q,el.firstChild);
+    }
+    if (!node.queryFlipped && ['response', 'context', 'member', 'prompt'].includes(node.type)) {
       const addQueryBtn = document.createElement('button');
       addQueryBtn.type = 'button';
       addQueryBtn.className = 'node-add-query';
@@ -254,15 +250,20 @@ function renderAll(onComplete = null) {
         if (minimizeBtn) controls.appendChild(minimizeBtn);
         header.appendChild(controls);
       }
-      if (node.type === 'response' && node.queryTitle) {
-        const eyeBtn = document.createElement('button');
-        eyeBtn.type = 'button'; eyeBtn.className = 'eye-btn'; eyeBtn.textContent = '◉';
-        eyeBtn.title = 'Voltear para editar la consulta'; eyeBtn.setAttribute('aria-label','Editar consulta');
-        eyeBtn.addEventListener('click', e => { e.stopPropagation(); node.queryFlipped = !node.queryFlipped; renderAll(); });
-        controls.insertBefore(eyeBtn, controls.firstChild);
+      if (canEditOrigin(node)&&!node.queryFlipped) {
+        const edit=document.createElement('button');
+        edit.type='button';edit.className='eye-btn origin-edit-btn';edit.textContent='✎';
+        edit.title=node.type==='relation'?'Editar relación':'Editar consulta de origen';
+        edit.setAttribute('aria-label',edit.title);
+        edit.addEventListener('click',e=>{e.stopPropagation();openOriginEditor(node.id);});
+        controls.insertBefore(edit,controls.firstChild);
       }
       controls.appendChild(deleteBtn);
     } else {
+      if(canEditOrigin(node)&&!node.queryFlipped){
+        const edit=document.createElement('button');edit.type='button';edit.className='eye-btn origin-edit-btn detached-origin-edit';edit.textContent='✎';edit.title='Editar relación';edit.setAttribute('aria-label',edit.title);
+        edit.addEventListener('click',e=>{e.stopPropagation();openOriginEditor(node.id);});el.appendChild(edit);
+      }
       el.appendChild(deleteBtn);
     }
 
@@ -313,13 +314,6 @@ function renderAll(onComplete = null) {
       node.userLyrics = null; node.selectedVerse = -1;
       renderAll();
     }));
-    el.querySelectorAll('.song-action-chip').forEach(chip => {
-      chip.addEventListener('click', (event) => {
-        if (state.tool) return;
-        event.stopPropagation();
-        createSongSubtask(node.id, chip.dataset.question || chip.textContent.trim());
-      });
-    });
     // --- Cambiar canción (título / autor)
     el.querySelectorAll('[data-edit-song]').forEach(btn => btn.addEventListener('click', ev => {
       ev.stopPropagation();
@@ -340,13 +334,6 @@ function renderAll(onComplete = null) {
         if (ev.key === 'Escape') { node.songEditing = false; renderAll(); }
       }));
     }
-    // --- Nombres de la canción y del artista: abren su nodo de explicación
-    el.querySelectorAll('.entity-link').forEach(link => link.addEventListener('click', ev => {
-      ev.stopPropagation();
-      const sl = window.getSelection();
-      if (sl && !sl.isCollapsed) return;
-      openEntityNode(node.id, link.dataset.entity);
-    }));
     // --- Nodo de fragmento / explicación: preguntar
     if (node.subtype === 'song_fragment' || node.subtype === 'song_entity') {
       const ta = el.querySelector('.frag-input');
@@ -357,7 +344,6 @@ function renderAll(onComplete = null) {
         ta.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); askFragment(node.id, ta.value); } });
       }
       if (sendBtn) sendBtn.addEventListener('click', ev => { ev.stopPropagation(); askFragment(node.id, ta ? ta.value : ''); });
-      el.querySelectorAll('[data-frag-q]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); askFragment(node.id, b.dataset.fragQ); }));
     }
     nodesContainer.appendChild(el);
     } catch (err) {

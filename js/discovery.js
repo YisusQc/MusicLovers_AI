@@ -56,7 +56,7 @@ const Discovery = (() => {
   try {const value=JSON.parse(localStorage.getItem(collectionKey)||'[]');if(Array.isArray(value))collection=value.filter(x=>x&&x.track&&x.track.id&&typeof x.list==='string');}catch{}
   function store(){try{localStorage.setItem(collectionKey,JSON.stringify(collection));return true;}catch{showToast('Guardado solo en memoria: almacenamiento local no disponible');return false;}}
   function download(name,data){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-  function rootOf(node){return state.nodes.find(n=>n.id===node.discoveryRoot)||node;}
+  function rootOf(node){return state.nodes.find(n=>n.id===(node.returnId||node.discoveryRoot||node.parentId))||node;}
   function focus(node){node.collapsed=false;selectNode(node.id,node.topicKey);state.scale=Math.max(.8,state.scale);applyTransform(false);renderAll(()=>focusCameraOn(node.x-30,node.y-45));}
   function add(parent,kind,props={},record=true){
     if(record)pushHistory();
@@ -85,7 +85,7 @@ const Discovery = (() => {
   function start(parentId=null,initial=null,record=true){
     const parent=state.nodes.find(n=>n.id===parentId);
     const song=initial||trackFor(parent);
-    return add(parent,'root',{title:'Descubrir canciones similares',track:song?{...song}:null,searchText:'',origin:true},record);
+    return add(parent,'root',{title:'Canción de referencia',track:song?{...song}:null,queryTitle:'Quiero descubrir canciones similares'+(song?' a '+song.title+' de '+song.artist:''),origin:true},record);
   }
   function fromQuery(q,parentId,record=true){
     const parent=state.nodes.find(n=>n.id===parentId);
@@ -94,7 +94,7 @@ const Discovery = (() => {
       tracks.find(t=>norm(t.title).length>=4&&normal.includes(norm(t.title)))||
       tracks.find(t=>normal.includes(norm(t.artist))||normal.includes(norm(t.genre)));
     const input=q.replace(/^.*?(?:similares?|parecidas?|semejantes?)\s+(?:a\s+)?/i,'').trim();
-    return start(parentId,found||trackFor(parent)||(input!==q&&input?suggestions(input)[0]:null),record);
+    const node=start(parentId,found||trackFor(parent)||(input!==q&&input?suggestions(input)[0]:null),record);node.queryTitle=q;return node;
   }
   function isQuery(q){return /(?:canciones?|m[uú]sica|temas?)\s+(?:m[aá]s\s+)?(?:similares?|parecidas?|semejantes?)|(?:descubrir|explorar|recomendar|recomi[eé]nda\w*|buscar)\s+(?:m[aá]s\s+)?(?:canciones|m[uú]sica|temas)|(?:canciones|temas|m[uú]sica)\s+(?:con|del|de ese|de este)\s+(?:el\s+)?(?:mismo\s+)?(?:ritmo|g[eé]nero)/i.test(q);}
   const btn=(label,action,value='')=>`<button type="button" class="d-btn" data-d="${action}" data-v="${e(value)}">${e(label)}</button>`;
@@ -109,34 +109,36 @@ const Discovery = (() => {
   }
   function html(n){
     const root=rootOf(n),t=n.track||root.track;let body='';
+    const resultList=items=>`<div class="d-list">${items.map(c=>`<div class="d-item d-result d-readable"><div>${trackTitle(c)}<small>${e(c.genre)} · ${e(c.rhythm)} · ${e(c.mood)}</small></div></div>`).join('')}</div>`;
+    const back=root.id!==n.id?btn('Volver a la canción','root'):'';
     if(n.subtype==='discovery_root'){
       if(t)body=`<section class="d-track">${trackTitle(t)}${facts(t)}${links()}</section>
-        <h4>Más música como esta</h4><div class="d-aspects">${keys.filter(k=>t[k]).map(k=>btn(t[k],'branch',k)).join('')}${btn('Colaboraciones y proyectos','branch','connections')}</div>
         <div class="d-actions d-secondary">${btn('Cambiar canción','change')}${btn('Mi colección','collection')}</div>`;
-      if(!t||n.choosing)body+=`<form class="d-search"><input data-field="search" aria-label="Buscar canción o artista" placeholder="Buscar canción o artista" autocomplete="off" value="${e(n.searchText||'')}"><button type="submit" class="d-btn">Buscar</button></form><div class="d-search-results" aria-live="polite"></div>`;
+      else body=resultList(tracks.slice(0,7));
     }else if(n.subtype==='discovery_branch'){
-      const k=n.criterion,value=k==='connections'?t.artist:t[k];
-      const matched=k==='connections'?tracks.filter(c=>c.id!==t.id&&c.artist===t.artist):candidates(t,k);
-      const found=matched.length?matched:tracks.filter(c=>c.id!==t.id).slice(0,4);
-      body=`<p class="d-context">Desde <b>${e(t.title)}</b> · ${e(value||t.genre)}</p>`;
-      if(k==='connections'&&relations[t.artist]?.length)body+=`<p>${e(relations[t.artist].join(' · '))}</p>`;
-      body+=`<div class="d-list">${found.map(c=>`<div class="d-item d-result"><div>${trackTitle(c)}<small>${e(k==='rhythm'?c.genre:c[k]||c.genre)} · ${e(c.rhythm)}</small></div>${btn('Explorar','candidate',c.id)}</div>`).join('')}</div>
-        <div class="d-actions d-secondary">${btn('Volver a la canción','root')}${btn('YouTube','researchYT',value||query(t))}${btn('Spotify','researchSP',value||query(t))}</div>`;
+      const k=n.criterion, value=t?(k==='connections'?t.artist:t[k]):'';
+      const matched=t?(k==='connections'?tracks.filter(c=>c.id!==t.id&&c.artist===t.artist):candidates(t,k)):tracks;
+      const found=n.results|| (matched.length?matched:tracks.filter(c=>c.id!==t?.id).slice(0,4));
+      body=`${n.filterText?'<p class="d-context">'+e(n.filterText)+'</p>':t?'<p class="d-context">Desde <b>'+e(t.title)+'</b> · '+e(value||t.genre)+'</p>':''}
+        ${n.connectionText?'<p>'+e(n.connectionText)+'</p>':''}
+        ${n.fallback?'<p class="d-context">Sugerencias de muestra relacionadas de forma aproximada.</p>':''}
+        ${resultList(found)}
+        <div class="d-actions d-secondary">${back}${btn('Mi colección','collection')}</div>`;
     }else if(n.subtype==='discovery_candidate'){
-      const origin=n.original||root.track||t;
-      const same=['genre','rhythm','mood'].filter(k=>similar(origin,t,k)).map(k=>fields[k].toLowerCase());
+      const origin=n.original;
+      const same=origin?['genre','rhythm','mood'].filter(k=>similar(origin,t,k)).map(k=>fields[k].toLowerCase()):[];
       const saved=collection.some(x=>x.track.id===t.id);
       body=`<div class="d-track"><small>${e(t.artist)}</small>${facts(t)}${links()}</div>
-        <section class="d-comparison"><h4>En relación con ${e(origin.title)}</h4>
+        ${origin&&origin.id!==t.id?`<section class="d-comparison"><h4>En relación con ${e(origin.title)}</h4>
         <p>${same.length?'Comparten '+e(same.join(', '))+'.':'Ofrece un contraste de estilo y sensación.'}</p>
         <div class="d-comparison-row d-comparison-header"><span></span><b>${e(origin.title)}</b><b>${e(t.title)}</b><span></span></div>
         ${comparison(origin,t)}
-        <div class="d-actions">${btn('▶ Escuchar '+origin.title,'listen-original')}</div></section>
-        <div class="d-actions">${btn(saved?'✓ En mi colección':'♡ Guardar canción','save')}${btn('Descubrir desde aquí','newroot')}${btn('Mi colección','collection')}</div>
+        <div class="d-actions">${btn('▶ Escuchar '+origin.title,'listen-original')}</div></section>`:''}
+        <div class="d-actions">${btn(saved?'✓ En mi colección':'♡ Guardar canción','save')}${btn('Mi colección','collection')}${back}</div>
         ${n.notes?'<p class="d-note">'+e(n.notes)+'</p>':''}
         ${n.editingNote?`<form class="d-note-form"><textarea data-field="notes" rows="2" aria-label="Nota" placeholder="Tu impresión de la canción…">${e(n.notes||'')}</textarea><button class="d-btn" type="submit">Guardar nota</button></form>`:btn(n.notes?'Editar nota':'Añadir nota','note')}`;
     }else if(n.subtype==='discovery_collection'){
-      body=`${collection.length?Object.entries(collection.reduce((a,x)=>{(a[x.list]??=[]).push(x);return a;},Object.create(null))).map(([name,items])=>`<h4>${e(name)}</h4>${items.map(x=>`<div class="d-item">${trackTitle(x.track)}${x.notes?'<small>'+e(x.notes)+'</small>':''}<div class="d-actions">${btn('▶ Escuchar','savedListen',x.uid)}${btn('YouTube','savedYT',x.uid)}${btn('Spotify','savedSP',x.uid)}${btn('Explorar','savedRoot',x.uid)}${btn('Quitar','remove',x.uid)}</div></div>`).join('')}`).join(''):'<p>Aún no hay canciones guardadas.</p>'}<div class="d-actions">${btn('Exportar colección JSON','export')}${btn('Volver','root')}</div>`;
+      body=`${collection.length?Object.entries(collection.reduce((a,x)=>{(a[x.list]??=[]).push(x);return a;},Object.create(null))).map(([name,items])=>`<h4>${e(name)}</h4>${items.map(x=>`<div class="d-item">${trackTitle(x.track)}${x.notes?'<small>'+e(x.notes)+'</small>':''}<div class="d-actions">${btn('▶ Escuchar','savedListen',x.uid)}${btn('YouTube','savedYT',x.uid)}${btn('Spotify','savedSP',x.uid)}${btn('Quitar','remove',x.uid)}</div></div>`).join('')}`).join(''):'<p>Aún no hay canciones guardadas.</p>'}<div class="d-actions">${btn('Exportar colección JSON','export')}${root.id!==n.id?btn('Volver','root'):''}</div>`;
     }
     return `<div class="node-header"><h3 class="node-title">${e(n.title)}</h3><div class="node-controls"><button type="button" class="mini-btn" onclick="toggleCollapseNode('${n.id}')">${n.collapsed?'↗':'−'}</button></div></div><div class="node-body d-body">${body}</div>`;
   }
@@ -147,7 +149,7 @@ const Discovery = (() => {
     let node=state.nodes.find(x=>x.parentId===parent.id&&x.subtype==='song_lyrics'&&x.songId===songId);
     if(!node){
       pushHistory();
-      node=createNode({type:'response',subtype:'song_lyrics',songId,topicKey:parent.topicKey,treeIndex:parent.treeIndex,parentId:parent.id,title:track.title,selectedVerse:-1,track:{...track}});
+      node=createNode({type:'response',subtype:'song_lyrics',songId,topicKey:parent.topicKey,treeIndex:parent.treeIndex,parentId:parent.id,title:track.title,queryTitle:'Escuchar '+track.title+' de '+track.artist,selectedVerse:-1,track:{...track}});
       state.edges.push({from:parent.id,to:node.id,style:'vertical'});
     }
     node.collapsed=false;node.queryFlipped=false;
@@ -161,21 +163,6 @@ const Discovery = (() => {
   function bind(el,n){
     const box=el.querySelector('.d-body');if(!box)return;const root=rootOf(n),t=n.track||root.track;
     box.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)ev.stopPropagation();},{passive:true});
-    const sr=box.querySelector('.d-search-results'),searchForm=box.querySelector('.d-search');
-    const setOriginal=song=>{
-      if(!song)return;
-      if(n.track&&n.track.id!==song.id&&state.nodes.some(x=>x.parentId===n.id)){
-        add(n,'root',{title:'Descubrir canciones similares',track:{...song},origin:true,searchText:'',discoveryRoot:null});return;
-      }
-      pushHistory();n.track={...song};n.choosing=false;n.searchText='';focus(n);
-    };
-    if(sr){
-      const input=searchForm.querySelector('input');
-      const results=()=>{sr.innerHTML=suggestions(input.value).slice(0,7).map(x=>`<div class="d-result d-item"><div>${trackTitle(x)}</div>${btn('Elegir','choose',x.id)}</div>`).join('');};
-      results();
-      input.addEventListener('input',()=>{n.searchText=input.value;results();});
-      searchForm.addEventListener('submit',ev=>{ev.preventDefault();ev.stopPropagation();if(!state.tool)setOriginal(suggestions(input.value)[0]);});
-    }
     const noteForm=box.querySelector('.d-note-form');
     if(noteForm){
       const ta=noteForm.querySelector('textarea');
@@ -191,17 +178,13 @@ const Discovery = (() => {
     box.addEventListener('click',ev=>{
       const b=ev.target.closest('button[data-d]');if(!b||state.tool)return;ev.stopPropagation();const v=b.dataset.v;
       switch(b.dataset.d){
-        case 'choose':setOriginal(tracks.find(x=>x.id===v));break;
-        case 'change':n.choosing=!n.choosing;focus(n);break;
-        case 'branch':{const existing=state.nodes.find(x=>x.parentId===n.id&&x.criterion===v&&x.track?.id===t.id);if(existing)focus(existing);else add(n,'branch',{title:v==='connections'?'Conexiones musicales':t[v],criterion:v,track:{...t}});break;}
-        case 'candidate':{const song=tracks.find(x=>x.id===v);if(!song)return;const old=state.nodes.find(x=>x.parentId===n.id&&x.track?.id===song.id&&x.subtype==='discovery_candidate');if(old)focus(old);else add(n,'candidate',{title:song.title,track:{...song},original:{...t},notes:''});break;}
+        case 'change':if(typeof openOriginEditor==='function')openOriginEditor(n.id);break;
         case 'listen':listen(n,t);break;
         case 'listen-original':listen(n,n.original||root.track);break;
         case 'youtube':open(youtube(query(t)));break;case 'spotify':open(spotify(query(t)));break;
         case 'researchYT':open(youtube(v));break;case 'researchSP':open(spotify(v));break;
-        case 'root':focus(root);break;
-        case 'collection':{const old=state.nodes.find(x=>x.parentId===n.id&&x.subtype==='discovery_collection');if(old)focus(old);else add(n,'collection',{title:'Mi colección musical'});break;}
-        case 'newroot':start(n.id,t);break;
+        case 'root':if(root.id!==n.id)focus(root);break;
+        case 'collection':{const old=state.nodes.find(x=>x.parentId===n.id&&x.subtype==='discovery_collection');if(old)focus(old);else add(n,'collection',{title:'Mi colección musical',queryTitle:'Mostrar mi colección',returnId:n.id});break;}
         case 'note':n.editingNote=!n.editingNote;focus(n);break;
         case 'save':{
           if(collection.some(x=>x.track.id===t.id)){showToast('La canción ya está en tu colección');break;}
@@ -211,14 +194,13 @@ const Discovery = (() => {
         }
         case 'export':download('coleccion-musical.json',collection);break;
         case 'remove':collection=collection.filter(x=>x.uid!==v);store();focus(n);break;
-        case 'savedYT':case 'savedSP':case 'savedRoot':case 'savedListen':{
+        case 'savedYT':case 'savedSP':case 'savedListen':{
           const item=collection.find(x=>x.uid===v);if(!item)return;
-          if(b.dataset.d==='savedRoot')start(n.id,item.track);
-          else if(b.dataset.d==='savedListen')listen(n,item.track);
+          if(b.dataset.d==='savedListen')listen(n,item.track);
           else open((b.dataset.d==='savedYT'?youtube:spotify)(query(item.track)));break;
         }
       }
     });
   }
-  return {html,bind,start,fromQuery,isQuery,search,candidates,videoId,find,suggestions,trackFor,listen,comparison};
+  return {html,bind,start,fromQuery,isQuery,search,candidates,videoId,find,suggestions,trackFor,listen,comparison,similar,catalog:()=>tracks.map(t=>({...t})),connections:artist=>[...(relations[artist]||[])]};
 })();

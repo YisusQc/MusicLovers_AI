@@ -96,3 +96,13 @@
 .d-note-form textarea {min-height:52px;}
 .d-launch {border-radius:8px;}
 .d-body > [data-d="note"] {justify-self:start;border-color:transparent;background:transparent;padding:4px 2px;text-decoration:underline;text-underline-offset:2px;}
+
+/* Consultas abiertas y edición de origen. */
+.query-edit-actions {gap:8px;align-items:center;flex-wrap:wrap;}
+.query-edit-warning {font-size:12px;line-height:1.45;color:#715419;margin:10px 0 3px;padding:8px 10px;border-radius:6px;background:#fff8e5;user-select:text;}
+.origin-edit-btn {font-size:17px;line-height:1;}
+.detached-origin-edit {position:absolute;top:8px;right:42px;}
+.node-relation .node-title {padding-right:65px;}
+.d-item.d-result.d-readable {display:block;cursor:text;}
+.d-readable small {margin-top:4px;line-height:1.5;}
+.query-flipped .query-edit-face {user-select:text;}

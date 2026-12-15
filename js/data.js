@@ -315,7 +315,7 @@ const ENTITY_INFO = {
 function songCaptionHTML(song) {
   const name = authorOf(song);
   const parts = [];
-  if (name) parts.push(`<span class="entity-link" data-entity="artist" title="Ver información de ${escapeHtml(name)}">${escapeHtml(name)}</span>`);
+  if (name) parts.push(escapeHtml(name));
   if (song.captionExtra) parts.push(escapeHtml(song.captionExtra));
   if (song.demo) parts.push('Audio y letra de muestra');
   return parts.join(' · ');
